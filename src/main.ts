@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import './assets/styles/main.css';
 import { Viewer } from './core/Viewer';
 import { Lighting } from './core/Lighting';
@@ -6,6 +7,22 @@ import { LoadingOverlay } from './ui/LoadingOverlay';
 import { ModelLoader, LoadedModelResult } from './components/ModelLoader';
 import { Annotations } from './components/Annotations';
 import { GUIControls } from './ui/GUIControls';
+import {
+  HumanCrewManager,
+  CrewRole,
+  CameraControlMode,
+  CrewHUDState
+} from './components/HumanCrew';
+import { ServiceIETM, IetmUIState, IetmTab, SopRunMode } from './components/ServiceIETM';
+import {
+  DEVICE_IETM_CONFIG,
+  FAULT_SCENARIOS,
+  getToolDisplay,
+  isIetmSupportedDevice,
+  SERVICE_SOPS,
+  SERVICE_TOOLS,
+  ServiceToolId
+} from './config/serviceSopData';
 import { DEVICE_PROFILES, DeviceProfile } from './config/constants';
 
 class App {
@@ -14,6 +31,8 @@ class App {
   public environment: Environment;
   private loadingOverlay: LoadingOverlay;
   private modelLoader: ModelLoader;
+  public humanCrew: HumanCrewManager;
+  public serviceIetm: ServiceIETM;
   public annotations!: Annotations;
   public guiControls!: GUIControls;
   public modelResult!: LoadedModelResult;
@@ -35,6 +54,10 @@ class App {
   private isDarkStudio = false;
   private isWireframe = false;
   private isHaloBreathing = true;
+  private areAllCrewHidden = false;
+
+  private floorRaycaster = new THREE.Raycaster();
+  private pointerNDC = new THREE.Vector2();
 
   constructor() {
     const paramModel = new URLSearchParams(window.location.search).get('model');
@@ -48,12 +71,44 @@ class App {
     this.lighting = new Lighting(this.viewer.scene);
     this.environment = new Environment(this.viewer.scene);
     this.modelLoader = new ModelLoader();
+    this.humanCrew = new HumanCrewManager(this.viewer, {
+      getBedProgress: () => this.bedProgress,
+      isLaserOn: () => this.isLaserOn,
+      areCoilsMounted: () => this.areCoilsMounted,
+      isCutawayOn: () => this.isCutaway,
+      isRotorSpinning: () => this.isRotorSpinning,
+      isTandemSeparated: () => this.tandemTargetProgress === 1,
+      onEnsureBedOut: () => {
+        if (this.bedTargetProgress !== 0 || this.bedProgress > 0.02) {
+          this.setBedInBore(false);
+        }
+        if (this.tandemTargetProgress !== 0) {
+          this.setTandemSeparated(false);
+        }
+      },
+      onToggleBed: () => this.toggleBedMovement(),
+      onAdvanceBed: (inBore) => this.setBedInBore(inBore),
+      onSetCoils: (mounted) => this.setCoilsMounted(mounted),
+      onSetLaser: (enabled) => this.setLaserMode(enabled),
+      onEnterServiceState: (active) => this.setServiceState(active),
+      onToggleRotor: () => this.setRotorSpinning(!this.isRotorSpinning),
+      onToggleTandem: () => this.setTandemSeparated(this.tandemTargetProgress === 0),
+      onHUDStateChange: (state) => this.syncCrewHUD(state)
+    });
+
+    this.serviceIetm = new ServiceIETM(this.viewer, this.humanCrew, {
+      onSetCutaway: (enabled) => this.setCutawayMode(enabled),
+      onSetTandemSeparated: (separated) => this.setTandemSeparated(separated),
+      onUIUpdate: (state) => this.syncIetmUI(state)
+    });
 
     this.init();
   }
 
   private async init() {
     try {
+      this.loadingOverlay.update(20, '载入 1:1 技师 · 患者 · 服务工程师骨骼模型...');
+      await this.humanCrew.loadAll();
       await this.loadDeviceProfile(this.currentProfile, true);
       this.initUIEvents();
       this.initAnimationLoop();
@@ -87,6 +142,7 @@ class App {
         overlayEl.style.display = 'flex';
         overlayEl.classList.remove('fade-out');
       }
+      this.humanCrew.detachPatient();
       this.modelResult?.dispose();
       this.guiControls?.destroy();
     }
@@ -98,6 +154,7 @@ class App {
     );
 
     this.syncHUDForProfile(profile);
+    this.humanCrew.attachToDevice(this.modelResult, profile);
 
     if (firstLoad) {
       this.annotations = new Annotations(
@@ -114,8 +171,12 @@ class App {
     }
 
     this.initGUI();
-    const pView = profile.cameraViews.perspective;
-    this.viewer.animateCameraTo(pView.position, pView.target, 1.0);
+    await this.serviceIetm.attachToDevice(this.modelResult, profile.deviceId);
+
+    if (!(this.serviceIetm.isWorkbenchOpen() && this.serviceIetm.isDeviceSupported(profile.deviceId))) {
+      const pView = profile.cameraViews.perspective;
+      this.viewer.animateCameraTo(pView.position, pView.target, 1.0);
+    }
 
     requestAnimationFrame(() => {
       this.loadingOverlay.hide();
@@ -188,7 +249,11 @@ class App {
         onHaloPulseToggle: (enabled) => {
           this.isHaloBreathing = enabled;
           if (!enabled) this.lighting.setHaloBreathingScale(1.0);
-        }
+        },
+        onCrewRoleToggle: (role, visible) => this.setCrewRoleVisible(role, visible),
+        onTechHeightChange: (h) => this.humanCrew.setTechnicianHeight(h),
+        onClinicalSimToggle: () => this.humanCrew.toggleClinicalWorkflow(),
+        onServiceSimToggle: () => this.humanCrew.toggleServiceWorkflow()
       }
     );
   }
@@ -204,7 +269,7 @@ class App {
       });
     });
 
-    // 1. Camera View Presets
+    // 1. Camera View Presets (returns camera mode to Free Orbit smoothly)
     const viewButtons = document.querySelectorAll<HTMLButtonElement>('.btn-view');
     viewButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -213,36 +278,137 @@ class App {
 
         const viewKey = btn.dataset.view;
         if (viewKey && this.currentProfile.cameraViews[viewKey]) {
+          this.humanCrew.handleOrbitPresetSelected();
           const preset = this.currentProfile.cameraViews[viewKey];
           this.viewer.animateCameraTo(preset.position, preset.target, 1.15);
         }
       });
     });
 
+    // 2. Active Controlled Role Selector (1 / 2 / 3) & Camera Mode Switcher (V)
+    document.querySelectorAll<HTMLButtonElement>('.btn-role').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const role = btn.dataset.role as CrewRole | undefined;
+        if (!role) return;
+        this.areAllCrewHidden = false;
+        const hideAllBtn = document.getElementById('btn-toggle-all-crew');
+        if (hideAllBtn) hideAllBtn.textContent = '隐藏人物';
+        this.humanCrew.setActiveRole(role);
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.btn-cam-mode').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.cammode as CameraControlMode | undefined;
+        if (mode) {
+          this.humanCrew.setCameraMode(mode);
+        }
+      });
+    });
+
+    const toggleAllBtn = document.getElementById('btn-toggle-all-crew');
+    toggleAllBtn?.addEventListener('click', () => {
+      this.areAllCrewHidden = !this.areAllCrewHidden;
+      const vis = !this.areAllCrewHidden;
+      this.humanCrew.setRoleVisible('technician', vis);
+      this.humanCrew.setRoleVisible('patient', vis);
+      this.humanCrew.setRoleVisible('engineer', vis);
+      if (this.areAllCrewHidden && this.humanCrew.getCameraMode() !== 'orbit') {
+        this.humanCrew.setCameraMode('orbit');
+      }
+      toggleAllBtn.textContent = this.areAllCrewHidden ? '显示人物' : '隐藏人物';
+    });
+
+    // Double-click anywhere on the gallery floor to walk the active character there
+    this.viewer.canvas.addEventListener('dblclick', (e) => {
+      const rect = this.viewer.canvas.getBoundingClientRect();
+      this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.floorRaycaster.setFromCamera(this.pointerNDC, this.viewer.camera);
+      const hits = this.floorRaycaster.intersectObject(this.environment.floorMesh, false);
+      if (hits.length > 0) {
+        this.humanCrew.walkActiveRoleTo(hits[0].point);
+      }
+    });
+
+    document.getElementById('btn-sim-clinical')?.addEventListener('click', () => {
+      this.areAllCrewHidden = false;
+      const hideAllBtn = document.getElementById('btn-toggle-all-crew');
+      if (hideAllBtn) hideAllBtn.textContent = '隐藏人物';
+      this.humanCrew.toggleClinicalWorkflow();
+    });
+
+    document.getElementById('btn-sim-service')?.addEventListener('click', () => {
+      this.areAllCrewHidden = false;
+      const hideAllBtn = document.getElementById('btn-toggle-all-crew');
+      if (hideAllBtn) hideAllBtn.textContent = '隐藏人物';
+      this.humanCrew.toggleServiceWorkflow();
+    });
+
     document.getElementById('btn-toggle-bed')?.addEventListener('click', () => this.toggleBedMovement());
+
+    // 3. IETM Visual Disassembly & Diagnostics Workbench (Supports uMR Omega 3.0T & uEXPLORER)
+    document.getElementById('btn-toggle-ietm')?.addEventListener('click', async () => {
+      const nextOpen = !this.serviceIetm.isWorkbenchOpen();
+      if (nextOpen && !this.serviceIetm.isDeviceSupported(this.currentProfile.deviceId)) {
+        await this.loadDeviceProfile(DEVICE_PROFILES['uexplorer-petct']);
+      }
+      await this.serviceIetm.setOpen(nextOpen);
+    });
+
+    document.getElementById('btn-close-ietm')?.addEventListener('click', () => {
+      void this.serviceIetm.setOpen(false);
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.ietm-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const t = tab.dataset.ietmtab as IetmTab | undefined;
+        if (t) this.serviceIetm.setTab(t);
+      });
+    });
+
+    document.getElementById('ietm-fault-select')?.addEventListener('change', (e) => {
+      this.serviceIetm.selectFaultScenario((e.target as HTMLSelectElement).value);
+    });
+
+    document.getElementById('btn-ietm-goto-sop')?.addEventListener('click', () => {
+      this.serviceIetm.jumpToRecommendedSop();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.ietm-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.sopmode as SopRunMode | undefined;
+        if (m) this.serviceIetm.setSopMode(m);
+      });
+    });
+
+    document.getElementById('ietm-sop-select')?.addEventListener('change', (e) => {
+      this.serviceIetm.selectSop((e.target as HTMLSelectElement).value, true);
+    });
+
+    document.getElementById('btn-sop-prev')?.addEventListener('click', () => {
+      this.serviceIetm.stepBackwardSop();
+    });
+
+    document.getElementById('btn-sop-exec')?.addEventListener('click', () => {
+      this.serviceIetm.executeCurrentSopStep(true);
+    });
+
+    document.getElementById('btn-sop-reset')?.addEventListener('click', () => {
+      this.serviceIetm.resetAssembly();
+    });
+
     document.getElementById('btn-toggle-coils')?.addEventListener('click', () => this.setCoilsMounted(!this.areCoilsMounted));
     document.getElementById('btn-toggle-cutaway')?.addEventListener('click', () => this.setCutawayMode(!this.isCutaway));
     document.getElementById('btn-toggle-laser')?.addEventListener('click', () => this.setLaserMode(!this.isLaserOn));
     document.getElementById('btn-toggle-studio')?.addEventListener('click', () => this.setStudioTheme(!this.isDarkStudio));
 
     document.getElementById('btn-toggle-rotor')?.addEventListener('click', () => {
-      this.isRotorSpinning = !this.isRotorSpinning;
-      if (this.isRotorSpinning && !this.isCutaway) this.setCutawayMode(true);
-      document.getElementById('btn-toggle-rotor')?.classList.toggle('active', this.isRotorSpinning);
-      const txt = document.getElementById('rotor-btn-text');
-      if (txt) txt.textContent = this.isRotorSpinning ? '停止 CT 滑环旋转' : 'CT 滑环球管旋转演示';
+      this.setRotorSpinning(!this.isRotorSpinning);
     });
 
     document.getElementById('btn-toggle-tandem')?.addEventListener('click', () => {
-      this.tandemTargetProgress = this.tandemTargetProgress === 0 ? 1 : 0;
-      this.isTandemAnimating = true;
-      if (this.tandemTargetProgress === 1 && this.bedProgress > 0.05) {
-        this.bedTargetProgress = 0;
-        this.isBedAnimating = true;
-      }
-      document.getElementById('btn-toggle-tandem')?.classList.toggle('active', this.tandemTargetProgress === 1);
-      const txt = document.getElementById('tandem-btn-text');
-      if (txt) txt.textContent = this.tandemTargetProgress === 1 ? '合拢 CT/PET 双机架' : 'CT/PET 导轨分离检修态';
+      this.setTandemSeparated(this.tandemTargetProgress === 0);
     });
 
     const annoBtn = document.getElementById('btn-toggle-annotations');
@@ -255,8 +421,335 @@ class App {
     wireBtn?.addEventListener('click', () => {
       this.isWireframe = !this.isWireframe;
       this.modelResult.setWireframe(this.isWireframe);
+      this.humanCrew.setWireframe(this.isWireframe);
       wireBtn.classList.toggle('active', this.isWireframe);
     });
+  }
+
+  private syncIetmUI(state: IetmUIState) {
+    const drawer = document.getElementById('ietm-drawer');
+    const toggleBtn = document.getElementById('btn-toggle-ietm');
+    if (drawer) drawer.classList.toggle('hidden', !state.isOpen || !state.isSupportedDevice);
+    if (toggleBtn) toggleBtn.classList.toggle('active', state.isOpen && state.isSupportedDevice);
+
+    if (!state.isOpen || !state.isSupportedDevice) return;
+
+    const devCfg = isIetmSupportedDevice(state.deviceId) ? DEVICE_IETM_CONFIG[state.deviceId] : null;
+    if (devCfg) {
+      const eyebrowEl = document.getElementById('ietm-eyebrow');
+      if (eyebrowEl) eyebrowEl.textContent = devCfg.eyebrow;
+      const toolTitleEl = document.getElementById('ietm-tool-section-title');
+      if (toolTitleEl) toolTitleEl.textContent = devCfg.toolSectionTitle;
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('.ietm-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.ietmtab === state.activeTab);
+    });
+    document.getElementById('ietm-panel-diag')?.classList.toggle('hidden', state.activeTab !== 'diagnostics');
+    document.getElementById('ietm-panel-sop')?.classList.toggle('hidden', state.activeTab !== 'sop');
+
+    const alertEl = document.getElementById('ietm-alert');
+    if (alertEl) {
+      if (state.alert) {
+        alertEl.className = `ietm-alert alert-${state.alert.level}`;
+        alertEl.textContent = state.alert.message;
+      } else {
+        alertEl.className = 'ietm-alert hidden';
+      }
+    }
+
+    // 1. Diagnostics Tab Sync (Rebuild <select> options when device switches)
+    const faultSel = document.getElementById('ietm-fault-select') as HTMLSelectElement | null;
+    if (faultSel && devCfg && faultSel.dataset.device !== state.deviceId) {
+      faultSel.innerHTML = '';
+      devCfg.faultCodes.forEach((code) => {
+        const fSpec = FAULT_SCENARIOS[code];
+        if (!fSpec) return;
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = fSpec.optionLabel;
+        faultSel.appendChild(opt);
+      });
+      faultSel.dataset.device = state.deviceId;
+    }
+    if (faultSel && faultSel.value !== state.activeFaultCode) {
+      faultSel.value = state.activeFaultCode;
+    }
+
+    const fault = FAULT_SCENARIOS[state.activeFaultCode];
+    if (fault) {
+      const isHealthyBaseline = fault.severity === 'normal';
+      const subEl = document.getElementById('ietm-diag-subsystem');
+      if (subEl) subEl.textContent = fault.subsystem;
+
+      const stEl = document.getElementById('ietm-diag-status');
+      if (stEl) {
+        if (state.isFaultResolved || isHealthyBaseline) {
+          stEl.className = 'ietm-state-pill state-ok';
+          stEl.textContent = isHealthyBaseline ? '运行健康' : '已修复消警';
+        } else if (fault.severity === 'critical') {
+          stEl.className = 'ietm-state-pill state-critical';
+          stEl.textContent = '严重告警 · 待排故';
+        } else {
+          stEl.className = 'ietm-state-pill state-warning';
+          stEl.textContent = '预警降额 · 待排故';
+        }
+      }
+
+      const symEl = document.getElementById('ietm-diag-symptom');
+      if (symEl) symEl.textContent = fault.symptom;
+
+      const tpList = document.getElementById('ietm-tp-list');
+      if (tpList) {
+        tpList.innerHTML = '';
+        fault.testPoints.forEach((tp) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ietm-tp-btn';
+          const probed = state.probedTestPointIds.includes(tp.id);
+          const isPass = state.isFaultResolved || tp.isPassInFault;
+          const valStr = state.isFaultResolved ? tp.normalReading : tp.faultReading;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = tp.label;
+
+          const rightSpan = document.createElement('span');
+          if (!probed) {
+            rightSpan.className = 'tp-val-probe';
+            rightSpan.textContent = '点击点测 ▸';
+          } else {
+            rightSpan.className = isPass ? 'tp-val-pass' : 'tp-val-fail';
+            rightSpan.textContent = `${valStr} (${isPass ? 'PASS' : 'FAIL'})`;
+          }
+
+          btn.appendChild(nameSpan);
+          btn.appendChild(rightSpan);
+          btn.addEventListener('click', () => this.serviceIetm.probeTestPoint(tp.id));
+          tpList.appendChild(btn);
+        });
+      }
+
+      const rcEl = document.getElementById('ietm-diag-rootcause');
+      if (rcEl) rcEl.textContent = fault.rootCauseSummary;
+      const pnEl = document.getElementById('ietm-diag-partno');
+      if (pnEl) pnEl.textContent = `目标备件：${fault.partNumber}`;
+
+      const gotoBtn = document.getElementById('btn-ietm-goto-sop');
+      if (gotoBtn) gotoBtn.classList.toggle('hidden-ctrl', isHealthyBaseline);
+    }
+
+    // 2. SOP Disassembly & Training Tab Sync
+    document.querySelectorAll<HTMLButtonElement>('.ietm-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.sopmode === state.sopMode);
+    });
+
+    const sopSel = document.getElementById('ietm-sop-select') as HTMLSelectElement | null;
+    if (sopSel && devCfg && sopSel.dataset.device !== state.deviceId) {
+      sopSel.innerHTML = '';
+      devCfg.sopIds.forEach((sopId) => {
+        const sSpec = SERVICE_SOPS[sopId];
+        if (!sSpec) return;
+        const opt = document.createElement('option');
+        opt.value = sopId;
+        opt.textContent = sSpec.optionLabel;
+        sopSel.appendChild(opt);
+      });
+      sopSel.dataset.device = state.deviceId;
+    }
+    if (sopSel && sopSel.value !== state.activeSopId) {
+      sopSel.value = state.activeSopId;
+    }
+
+    const toolGrid = document.getElementById('ietm-tool-grid');
+    if (toolGrid) {
+      toolGrid.innerHTML = '';
+      SERVICE_TOOLS.forEach((tool) => {
+        const disp = getToolDisplay(tool, state.deviceId);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn ietm-tool-btn ${tool.isMagneticHazard ? 'hazard-tool' : ''} ${
+          state.selectedTool === tool.id ? 'active' : ''
+        }`;
+        b.title = disp.description;
+        b.textContent = disp.shortName;
+        b.addEventListener('click', () => this.serviceIetm.selectTool(tool.id as ServiceToolId));
+        toolGrid.appendChild(b);
+      });
+    }
+
+    const sop = SERVICE_SOPS[state.activeSopId];
+    if (sop) {
+      const detailBox = document.getElementById('ietm-active-step-box');
+      if (detailBox) {
+        detailBox.innerHTML = '';
+        if (state.currentStepIdx < sop.steps.length) {
+          const st = sop.steps[state.currentStepIdx];
+          const head = document.createElement('div');
+          head.className = 'step-detail-head';
+          head.innerHTML = `<span>步骤 ${st.stepIndex}/${sop.steps.length} · ${st.title}</span>`;
+
+          const specTag = document.createElement('div');
+          specTag.className = 'step-spec-tag';
+          const reqToolSpec = SERVICE_TOOLS.find((t) => t.id === st.requiredTool);
+          const reqTool = reqToolSpec ? getToolDisplay(reqToolSpec, state.deviceId).shortName : st.requiredTool;
+          specTag.textContent =
+            state.sopMode === 'guided'
+              ? `工具：${reqTool} ｜ 工艺：${st.torqueOrSpec}`
+              : `考核要求：请选对专用工具后，直接在 3D 视图中点击目标部件拆装`;
+
+          const desc = document.createElement('p');
+          desc.className = 'ietm-desc';
+          desc.textContent = st.instruction;
+
+          detailBox.appendChild(head);
+          detailBox.appendChild(specTag);
+          detailBox.appendChild(desc);
+
+          if (st.safetyNote) {
+            const safe = document.createElement('div');
+            safe.className = 'step-safety-note';
+            safe.textContent = `⚡ ${st.safetyNote}`;
+            detailBox.appendChild(safe);
+          }
+        } else {
+          const doneTitle = document.createElement('div');
+          doneTitle.className = 'step-detail-head';
+          doneTitle.textContent = `🎉 工单闭环完成 · ${sop.partNumber} 已复测上线`;
+          const doneSub = document.createElement('p');
+          doneSub.className = 'ietm-desc';
+          doneSub.textContent = '全流程扭矩校验与上电自检均已通过，可点击下方按钮重新演练。';
+          detailBox.appendChild(doneTitle);
+          detailBox.appendChild(doneSub);
+        }
+      }
+
+      const stepList = document.getElementById('ietm-step-list');
+      if (stepList) {
+        stepList.innerHTML = '';
+        sop.steps.forEach((st, idx) => {
+          const row = document.createElement('div');
+          const isDone = idx < state.currentStepIdx;
+          const isCur = idx === state.currentStepIdx;
+          row.className = `ietm-step-item ${isDone ? 'step-done' : ''} ${isCur ? 'step-current' : ''}`;
+
+          const badge = document.createElement('span');
+          badge.className = 'step-num-badge';
+          badge.textContent = isDone ? '✓' : String(st.stepIndex);
+
+          const txt = document.createElement('span');
+          txt.textContent = st.title;
+
+          row.appendChild(badge);
+          row.appendChild(txt);
+          stepList.appendChild(row);
+        });
+      }
+
+      const execBtn = document.getElementById('btn-sop-exec');
+      if (execBtn) {
+        if (state.currentStepIdx >= sop.steps.length) {
+          execBtn.textContent = '重新演练 SOP';
+        } else if (state.sopMode === 'training') {
+          execBtn.textContent = '考核中(请点3D部件)';
+        } else {
+          execBtn.textContent = `执行第 ${state.currentStepIdx + 1} 步 (Space)`;
+        }
+      }
+    }
+  }
+
+  public setCrewRoleVisible(role: CrewRole, visible: boolean) {
+    this.humanCrew.setRoleVisible(role, visible);
+  }
+
+  private syncCrewHUD(state: CrewHUDState) {
+    document.querySelectorAll<HTMLButtonElement>('.btn-role').forEach((btn) => {
+      const role = btn.dataset.role as CrewRole | undefined;
+      btn.classList.toggle('active', role === state.activeRole && this.humanCrew.isRoleVisible(role));
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.btn-cam-mode').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cammode === state.cameraMode);
+    });
+
+    const dotEl = document.getElementById('hud-active-dot');
+    if (dotEl) {
+      dotEl.className = `role-dot ${
+        state.activeRole === 'technician'
+          ? 'role-dot-tech'
+          : state.activeRole === 'patient'
+            ? 'role-dot-patient'
+            : 'role-dot-eng'
+      }`;
+    }
+
+    const statusEl = document.getElementById('crew-status-text');
+    if (statusEl) statusEl.textContent = state.statusLabel;
+
+    const clinBtn = document.getElementById('btn-sim-clinical');
+    const clinTxt = document.getElementById('sim-clinical-text');
+    if (clinBtn) clinBtn.classList.toggle('active', state.workflowMode === 'clinical_scan');
+    if (clinTxt) {
+      clinTxt.textContent =
+        state.workflowMode === 'clinical_scan' ? '停止自动摆位演示' : '自动演示：技师摆位进床';
+    }
+
+    const srvBtn = document.getElementById('btn-sim-service');
+    const srvTxt = document.getElementById('sim-service-text');
+    if (srvBtn) srvBtn.classList.toggle('active', state.workflowMode === 'service_maint');
+    if (srvTxt) {
+      srvTxt.textContent =
+        state.workflowMode === 'service_maint' ? '结束工程师检修演示' : '自动演示：工程师检修';
+    }
+
+    const proxContainer = document.getElementById('proximity-actions');
+    if (proxContainer) {
+      proxContainer.innerHTML = '';
+      state.proximityActions.forEach((act) => {
+        const btn = document.createElement('button');
+        btn.className = 'prox-btn';
+        btn.type = 'button';
+        const kbd = document.createElement('span');
+        kbd.className = 'prox-kbd';
+        kbd.textContent = act.key;
+        const lbl = document.createElement('span');
+        lbl.textContent = act.label;
+        btn.appendChild(kbd);
+        btn.appendChild(lbl);
+        btn.addEventListener('click', () => act.execute());
+        proxContainer.appendChild(btn);
+      });
+    }
+  }
+
+  public setRotorSpinning(spinning: boolean) {
+    this.isRotorSpinning = spinning;
+    if (this.isRotorSpinning && !this.isCutaway) this.setCutawayMode(true);
+    document.getElementById('btn-toggle-rotor')?.classList.toggle('active', this.isRotorSpinning);
+    const txt = document.getElementById('rotor-btn-text');
+    if (txt) txt.textContent = this.isRotorSpinning ? '停止 CT 滑环旋转' : 'CT 滑环球管旋转演示';
+  }
+
+  public setTandemSeparated(separated: boolean) {
+    if (!this.currentProfile.supportsTandemSeparation) return;
+    this.tandemTargetProgress = separated ? 1 : 0;
+    this.isTandemAnimating = true;
+    if (separated && this.bedProgress > 0.05) {
+      this.setBedInBore(false);
+    }
+    document.getElementById('btn-toggle-tandem')?.classList.toggle('active', separated);
+    const txt = document.getElementById('tandem-btn-text');
+    if (txt) txt.textContent = separated ? '合拢 CT/PET 双机架' : 'CT/PET 导轨分离检修态';
+  }
+
+  public setServiceState(active: boolean) {
+    this.setCutawayMode(active);
+    if (this.currentProfile.supportsTandemSeparation) {
+      this.setTandemSeparated(active);
+    }
+    if (this.currentProfile.supportsRotorSpin) {
+      this.setRotorSpinning(active);
+    }
   }
 
   public setCoilsMounted(enabled: boolean) {
@@ -290,13 +783,18 @@ class App {
     if (studioText) studioText.textContent = dark ? '切换纯净白演播室' : '切换星空暗场模式';
   }
 
-  public toggleBedMovement() {
-    this.bedTargetProgress = this.bedTargetProgress === 0 ? 1 : 0;
+  public setBedInBore(inBore: boolean) {
+    const target = inBore ? 1 : 0;
+    this.bedTargetProgress = target;
     this.isBedAnimating = true;
     const bedBtnText = document.getElementById('bed-btn-text');
     if (bedBtnText) {
-      bedBtnText.textContent = this.bedTargetProgress === 1 ? '退回检查床 (出孔)' : '推进检查床 (进孔)';
+      bedBtnText.textContent = target === 1 ? '退回检查床 (出孔)' : '推进检查床 (进孔)';
     }
+  }
+
+  public toggleBedMovement() {
+    this.setBedInBore(this.bedTargetProgress === 0);
   }
 
   private initAnimationLoop() {
@@ -333,6 +831,9 @@ class App {
         const breath = 0.88 + 0.12 * Math.sin(elapsed * 1.3);
         this.lighting.setHaloBreathingScale(breath);
       }
+
+      this.serviceIetm.update(delta, elapsed);
+      this.humanCrew.update(delta, elapsed);
     });
   }
 }

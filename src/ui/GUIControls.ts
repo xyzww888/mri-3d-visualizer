@@ -4,6 +4,7 @@ import { Viewer } from '../core/Viewer';
 import { Lighting } from '../core/Lighting';
 import { Environment } from '../core/Environment';
 import { LoadedModelResult } from '../components/ModelLoader';
+import { CrewRole } from '../components/HumanCrew';
 import { CAMERA_VIEWS } from '../config/constants';
 
 export interface GUICallbacks {
@@ -13,6 +14,10 @@ export interface GUICallbacks {
   onLaserToggle: (enabled: boolean) => void;
   onStudioThemeToggle: (dark: boolean) => void;
   onHaloPulseToggle: (enabled: boolean) => void;
+  onCrewRoleToggle: (role: CrewRole, visible: boolean) => void;
+  onTechHeightChange: (heightMeters: number) => void;
+  onClinicalSimToggle: () => void;
+  onServiceSimToggle: () => void;
 }
 
 export class GUIControls {
@@ -27,6 +32,34 @@ export class GUIControls {
   ) {
     this.gui = new GUI({ title: '光影与工程微调' });
     this.gui.close();
+
+    const crewFolder = this.gui.addFolder('1:1 人体角色与人机模拟');
+    const crewParams = {
+      showTech: true,
+      showPatient: true,
+      showEngineer: true,
+      techHeight: 1.74,
+      simClinical: () => callbacks.onClinicalSimToggle(),
+      simService: () => callbacks.onServiceSimToggle()
+    };
+    crewFolder
+      .add(crewParams, 'showTech')
+      .name('操作技师 (1.74m)')
+      .onChange((v: boolean) => callbacks.onCrewRoleToggle('technician', v));
+    crewFolder
+      .add(crewParams, 'showPatient')
+      .name('受检患者 (1.70m)')
+      .onChange((v: boolean) => callbacks.onCrewRoleToggle('patient', v));
+    crewFolder
+      .add(crewParams, 'showEngineer')
+      .name('服务工程师 (1.78m)')
+      .onChange((v: boolean) => callbacks.onCrewRoleToggle('engineer', v));
+    crewFolder
+      .add(crewParams, 'techHeight', 1.55, 1.92, 0.01)
+      .name('技师人机身高 (m)')
+      .onChange((h: number) => callbacks.onTechHeightChange(h));
+    crewFolder.add(crewParams, 'simClinical').name('模拟技师摆位进床');
+    crewFolder.add(crewParams, 'simService').name('模拟工程师开盖检修');
 
     const mechFolder = this.gui.addFolder('检查床与组件控制');
     const mechParams = {

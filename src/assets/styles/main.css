@@ -168,19 +168,26 @@ body {
   position: absolute;
   top: 88px;
   left: 20px;
-  width: 236px;
+  width: 242px;
+  max-height: calc(100vh - 106px);
+  overflow-y: auto;
+  scrollbar-width: none;
   background: var(--surface-panel);
   backdrop-filter: var(--panel-backdrop);
   -webkit-backdrop-filter: var(--panel-backdrop);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-lg);
-  padding: 16px;
+  padding: 15px;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 13px;
   box-shadow: var(--surface-shadow);
   transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.hud-sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .sidebar-section h3 {
@@ -258,6 +265,20 @@ body {
 
 .btn-outline:hover {
   color: var(--text-primary);
+}
+
+.btn.active,
+.btn.active:hover {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #ffffff;
+}
+
+#app.theme-dark .btn.active,
+#app.theme-dark .btn.active:hover {
+  background: var(--accent-uih);
+  border-color: var(--accent-uih);
+  color: #ffffff;
 }
 
 .sidebar-tip {
@@ -433,6 +454,7 @@ body {
 .loading-overlay.fade-out {
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
 }
 
 .loading-card {
@@ -619,3 +641,563 @@ body {
     gap: 8px;
   }
 }
+
+/* ==========================================================================
+   1:1 Human Crew Active Role, Camera Switcher & Floating Proximity Dock
+   ========================================================================== */
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.section-header-row h3 {
+  margin-bottom: 0;
+}
+
+.mini-link-btn {
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--accent-uih);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.mini-link-btn:hover {
+  background: rgba(0, 102, 204, 0.08);
+}
+
+.crew-role-grid,
+.cam-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.btn-role,
+.btn-cam-mode {
+  padding: 6px 4px;
+  font-size: 0.72rem;
+  gap: 5px;
+}
+
+.role-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.role-dot-tech {
+  background: #0284c7;
+}
+
+.role-dot-patient {
+  background: #d97706;
+}
+
+.role-dot-eng {
+  background: #f59e0b;
+}
+
+.btn-role.active .role-dot-tech {
+  background: #38bdf8;
+}
+
+.btn-role.active .role-dot-patient {
+  background: #fcd34d;
+}
+
+.btn-role.active .role-dot-eng {
+  background: #fbbf24;
+}
+
+.crew-sim-buttons {
+  margin-bottom: 2px;
+}
+
+/* Bottom-Center Frosted Context Interaction Dock */
+.interaction-hud {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-panel);
+  backdrop-filter: var(--panel-backdrop);
+  -webkit-backdrop-filter: var(--panel-backdrop);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  padding: 7px 14px;
+  box-shadow: var(--surface-shadow);
+  max-width: calc(100vw - 320px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.interaction-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.proximity-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.proximity-actions:empty {
+  display: none;
+}
+
+.prox-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 4.5px 11px 4.5px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 102, 204, 0.22);
+  background: rgba(0, 102, 204, 0.09);
+  color: var(--accent-uih);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.prox-btn:hover {
+  background: var(--accent-uih);
+  color: #ffffff;
+}
+
+.prox-btn:hover .prox-kbd {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+#app.theme-dark .prox-btn {
+  border-color: rgba(56, 189, 248, 0.30);
+  background: rgba(14, 165, 233, 0.16);
+  color: #38bdf8;
+}
+
+#app.theme-dark .prox-btn:hover {
+  background: var(--accent-uih);
+  color: #ffffff;
+}
+
+.prox-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-uih);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 900px) {
+  .interaction-hud {
+    max-width: calc(100vw - 32px);
+    border-radius: var(--radius-md);
+    bottom: 12px;
+  }
+  .interaction-status {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* ==========================================================================
+   IETM Service Diagnostics, SOP Disassembly & Safety Interlock Workbench
+   ========================================================================== */
+.btn-ietm {
+  background: rgba(2, 132, 199, 0.10);
+  border-color: rgba(2, 132, 199, 0.24);
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.btn-ietm:hover {
+  background: rgba(2, 132, 199, 0.18);
+}
+
+#app.theme-dark .btn-ietm {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #38bdf8;
+}
+
+.ietm-drawer {
+  position: absolute;
+  top: 124px;
+  right: 20px;
+  width: 356px;
+  max-height: calc(100vh - 144px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--surface-panel);
+  backdrop-filter: var(--panel-backdrop);
+  -webkit-backdrop-filter: var(--panel-backdrop);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  z-index: 14;
+  box-shadow: var(--surface-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.ietm-drawer.hidden {
+  opacity: 0;
+  transform: translateX(18px);
+  pointer-events: none;
+}
+
+.ietm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-right: 18px;
+}
+
+.ietm-eyebrow {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent-uih);
+  margin-bottom: 2px;
+}
+
+.ietm-header h2 {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ietm-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.05);
+  padding: 3px;
+  border-radius: 10px;
+}
+
+#app.theme-dark .ietm-tabs {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.ietm-tab {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.ietm-tab.active {
+  background: #ffffff;
+  color: #1d1d1f;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+#app.theme-dark .ietm-tab.active {
+  background: var(--accent-uih);
+  color: #ffffff;
+}
+
+.ietm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ietm-panel.hidden,
+.ietm-alert.hidden {
+  display: none;
+}
+
+.ietm-alert {
+  font-size: 0.73rem;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+
+.ietm-alert.alert-info {
+  background: rgba(2, 132, 199, 0.10);
+  color: #0369a1;
+}
+
+.ietm-alert.alert-warning {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.ietm-alert.alert-danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.ietm-alert.alert-success {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+#app.theme-dark .ietm-alert.alert-info { color: #7dd3fc; }
+#app.theme-dark .ietm-alert.alert-warning { color: #fcd34d; }
+#app.theme-dark .ietm-alert.alert-danger { color: #fca5a5; }
+#app.theme-dark .ietm-alert.alert-success { color: #6ee7b7; }
+
+.ietm-field-label,
+.ietm-section-title {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.ietm-select {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.ietm-summary-box,
+.ietm-rootcause-box,
+.ietm-step-detail {
+  background: rgba(15, 23, 42, 0.035);
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#app.theme-dark .ietm-summary-box,
+#app.theme-dark .ietm-rootcause-box,
+#app.theme-dark .ietm-step-detail {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.ietm-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ietm-sub-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ietm-state-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.state-critical { background: rgba(239, 68, 68, 0.15); color: #dc2626; }
+.state-warning { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.state-ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+
+.ietm-desc {
+  font-size: 0.74rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.ietm-partno {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ietm-tp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ietm-tp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.73rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ietm-tp-btn:hover {
+  background: var(--btn-hover);
+}
+
+.tp-val-pass { color: #059669; font-weight: 600; font-size: 0.71rem; }
+.tp-val-fail { color: #dc2626; font-weight: 700; font-size: 0.71rem; }
+.tp-val-probe { color: var(--accent-uih); font-size: 0.70rem; font-weight: 500; }
+
+.ietm-full-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.ietm-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.ietm-mode-btn {
+  font-size: 0.71rem;
+  padding: 6px 6px;
+}
+
+.ietm-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.ietm-tool-btn {
+  font-size: 0.68rem;
+  padding: 6px 4px;
+}
+
+.ietm-tool-btn.hazard-tool.active {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.step-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.step-spec-tag {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--accent-uih);
+}
+
+.step-safety-note {
+  font-size: 0.69rem;
+  color: #d97706;
+  font-weight: 500;
+}
+
+.ietm-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ietm-step-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.72rem;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.025);
+}
+
+#app.theme-dark .ietm-step-item {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ietm-step-item.step-current {
+  background: rgba(2, 132, 199, 0.12);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ietm-step-item.step-done {
+  color: #059669;
+}
+
+.step-num-badge {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.09);
+  flex-shrink: 0;
+}
+
+.ietm-step-item.step-done .step-num-badge {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.ietm-step-item.step-current .step-num-badge {
+  background: var(--accent-uih);
+  color: #ffffff;
+}
+
+.ietm-footer-actions {
+  display: grid;
+  grid-template-columns: 0.8fr 1.4fr 0.8fr;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+
+

@@ -66,11 +66,48 @@
           </div>
         </div>
 
+        <div class="sidebar-section crew-section">
+          <div class="section-header-row">
+            <h3>人机漫游操控 (WASD / E)</h3>
+            <button id="btn-toggle-all-crew" class="mini-link-btn" title="一键显隐全部人体模型">隐藏人物</button>
+          </div>
+          <div class="crew-role-grid" role="group" aria-label="切换当前操控角色 (快捷键 1/2/3)">
+            <button id="btn-role-tech" class="btn btn-role active" data-role="technician" title="按键 1：操控 1.74m 放射科技师">
+              <span class="role-dot role-dot-tech"></span>
+              <span>技师</span>
+            </button>
+            <button id="btn-role-patient" class="btn btn-role" data-role="patient" title="按键 2：操控 1.70m 受检患者 (可上下床)">
+              <span class="role-dot role-dot-patient"></span>
+              <span>患者</span>
+            </button>
+            <button id="btn-role-engineer" class="btn btn-role" data-role="engineer" title="按键 3：操控 1.78m 服务工程师">
+              <span class="role-dot role-dot-eng"></span>
+              <span>工程师</span>
+            </button>
+          </div>
+          <div class="cam-mode-grid" role="group" aria-label="切换操控视角 (快捷键 V)">
+            <button class="btn btn-cam-mode active" data-cammode="orbit" title="自由旋转全景视角 (V)">全景</button>
+            <button class="btn btn-cam-mode" data-cammode="third_person" title="肩后第三人称跟随视角 (V)">跟随</button>
+            <button class="btn btn-cam-mode" data-cammode="first_person" title="1:1 第一人称人机视域 / 孔内视野 (V)">主视角</button>
+          </div>
+          <div class="action-buttons crew-sim-buttons">
+            <button id="btn-sim-clinical" class="btn btn-outline">
+              <span id="sim-clinical-text">自动演示：技师摆位进床</span>
+            </button>
+            <button id="btn-sim-service" class="btn btn-outline">
+              <span id="sim-service-text">自动演示：工程师检修</span>
+            </button>
+          </div>
+        </div>
+
         <div class="sidebar-section">
           <h3>交互与剖析 (Controls)</h3>
           <div class="action-buttons">
             <button id="btn-toggle-bed" class="btn btn-primary">
               <span id="bed-btn-text">推进检查床 (进孔)</span>
+            </button>
+            <button id="btn-toggle-ietm" class="btn btn-ietm">
+              <span id="ietm-btn-text">IETM 拆装与故障诊断</span>
             </button>
             <button id="btn-toggle-coils" class="btn btn-outline">
               <span>装配 uAIFI 射频线圈</span>
@@ -101,10 +138,96 @@
 
         <div class="sidebar-section">
           <p class="sidebar-tip">
-            左键旋转 · 滚轮缩放 · 右键平移
+            WASD 走动 · 双击地面移动 · V 切视角
           </p>
         </div>
       </aside>
+
+      <!-- Right-Docked IETM Visual Disassembly, Diagnostics & Training Workbench -->
+      <section id="ietm-drawer" class="ietm-drawer hidden" aria-label="IETM 拆装与故障诊断工作台">
+        <div class="ietm-header">
+          <div>
+            <div id="ietm-eyebrow" class="ietm-eyebrow">uAI SERVICE · uMR Omega 3.0T IETM</div>
+            <h2>可视化故障诊断与拆装指导</h2>
+          </div>
+          <button id="btn-close-ietm" class="close-btn" aria-label="关闭工作台">&times;</button>
+        </div>
+
+        <div class="ietm-tabs" role="tablist">
+          <button class="ietm-tab active" data-ietmtab="diagnostics">故障诊断树</button>
+          <button class="ietm-tab" data-ietmtab="sop">分步拆装与考核</button>
+        </div>
+
+        <div id="ietm-alert" class="ietm-alert hidden"></div>
+
+        <!-- Tab 1: Fault Tree & Telemetry Test Points -->
+        <div id="ietm-panel-diag" class="ietm-panel">
+          <label class="ietm-field-label" for="ietm-fault-select">故障告警码模拟 (Fault Code)</label>
+          <select id="ietm-fault-select" class="ietm-select">
+            <option value="ERR-RF-204">ERR-RF-204 · 1–32 通道光射频失锁</option>
+            <option value="ERR-CRYO-401">ERR-CRYO-401 · 4K 冷头二级超温预警</option>
+            <option value="ERR-COOL-108">ERR-COOL-108 · 次级冷冻水低流量</option>
+            <option value="NORMAL">NORMAL · 整机正常健康基线</option>
+          </select>
+
+          <div class="ietm-summary-box">
+            <div class="ietm-summary-row">
+              <span id="ietm-diag-subsystem" class="ietm-sub-pill">左机柜 · 数字射频链</span>
+              <span id="ietm-diag-status" class="ietm-state-pill state-critical">待排故</span>
+            </div>
+            <p id="ietm-diag-symptom" class="ietm-desc"></p>
+          </div>
+
+          <div class="ietm-section-title">点击遥测测试点定位病灶 (Test Points)</div>
+          <div id="ietm-tp-list" class="ietm-tp-list"></div>
+
+          <div class="ietm-rootcause-box">
+            <div class="ietm-section-title">诊断结论与目标 FRU 备件</div>
+            <p id="ietm-diag-rootcause" class="ietm-desc"></p>
+            <div id="ietm-diag-partno" class="ietm-partno"></div>
+            <button id="btn-ietm-goto-sop" class="btn btn-primary ietm-full-btn">
+              进入该备件可视化拆装 SOP &rarr;
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Step-by-Step Disassembly SOP & Non-Magnetic Safety Exam -->
+        <div id="ietm-panel-sop" class="ietm-panel hidden">
+          <div class="ietm-mode-switch">
+            <button class="btn ietm-mode-btn active" data-sopmode="guided">引导教学 (含3D箭头)</button>
+            <button class="btn ietm-mode-btn" data-sopmode="training">实训考核 (盲测防呆)</button>
+          </div>
+
+          <label class="ietm-field-label" for="ietm-sop-select">标准维修作业程序 (SOP)</label>
+          <select id="ietm-sop-select" class="ietm-select">
+            <option value="SOP-RF-204">SOP-01 · 更换 96 通道光射频接收机</option>
+            <option value="SOP-CRYO-401">SOP-02 · 更换机顶 4K 脉管冷头总成</option>
+            <option value="SOP-COOL-108">SOP-03 · 拆洗更换次级水精密滤芯</option>
+          </select>
+
+          <div id="ietm-tool-section-title" class="ietm-section-title">当前手持工具 (MRI 五高斯无磁校验)</div>
+          <div id="ietm-tool-grid" class="ietm-tool-grid"></div>
+
+          <div id="ietm-active-step-box" class="ietm-step-detail"></div>
+
+          <div id="ietm-step-list" class="ietm-step-list"></div>
+
+          <div class="ietm-footer-actions">
+            <button id="btn-sop-prev" class="btn btn-outline">上一步</button>
+            <button id="btn-sop-exec" class="btn btn-primary">执行当前步 (Space)</button>
+            <button id="btn-sop-reset" class="btn btn-outline">复位整机</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom-Center Context Proximity Action & Status Dock -->
+      <div id="interaction-hud" class="interaction-hud">
+        <div class="interaction-status">
+          <span id="hud-active-dot" class="role-dot role-dot-tech"></span>
+          <span id="crew-status-text">WASD 自由走动 · 双击地面移动 · 靠近设备按 E/F 操作</span>
+        </div>
+        <div id="proximity-actions" class="proximity-actions"></div>
+      </div>
 
       <!-- 3D Annotations Layer -->
       <div id="annotations-container" class="annotations-overlay"></div>

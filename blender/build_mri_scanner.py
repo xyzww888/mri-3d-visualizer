@@ -533,7 +533,72 @@ def build_asymmetric_cabinet(gantry_root, mats):
             bm.faces.new((rings[r_idx][i], rings[r_idx][ni], rings[nr][ni], rings[nr][i]))
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    cab_obj = add_mesh_object("Gantry_Shell_Main", bm, mats["shell"], gantry_root, smooth_deg=42.0)
+    cab_obj = add_mesh_object("Gantry_Shell_Main", bm, mats["shell"], gantry_root, smooth_deg=38.0)
+
+    # --- Carve Recessed Left Electronics Service Bay (X = -1.24 -> -0.86m, Y = -0.52..0.62m, Z = 0.22..1.96m) ---
+    cab_obj.data.materials.append(mats["seam_gray"])
+    cutter_bm = bmesh.new()
+    bmesh.ops.create_cube(cutter_bm, size=1.0)
+    bmesh.ops.scale(cutter_bm, vec=(0.44, 1.14, 1.74), verts=cutter_bm.verts)
+    for f in cutter_bm.faces:
+        f.material_index = 1
+    cutter_mesh = bpy.data.meshes.new("_Tmp_Cabinet_Cutter")
+    cutter_bm.to_mesh(cutter_mesh)
+    cutter_bm.free()
+    cutter_mesh.materials.append(mats["shell"])
+    cutter_mesh.materials.append(mats["seam_gray"])
+    cutter_obj = bpy.data.objects.new("_Tmp_Cabinet_Cutter", cutter_mesh)
+    cutter_obj.location = (-1.08, 0.05, 1.09)
+    bpy.context.collection.objects.link(cutter_obj)
+
+    bpy.context.view_layer.objects.active = cab_obj
+    bool_mod = cab_obj.modifiers.new(name="LeftServiceBayCut", type='BOOLEAN')
+    bool_mod.operation = 'DIFFERENCE'
+    bool_mod.solver = 'EXACT'
+    bool_mod.object = cutter_obj
+    bpy.ops.object.modifier_apply(modifier=bool_mod.name)
+    bpy.data.objects.remove(cutter_obj, do_unlink=True)
+    bpy.data.meshes.remove(cutter_mesh, do_unlink=True)
+    set_smooth_shading(cab_obj, 35.0)
+
+    # --- Hinged Left Electronics Service Door (Pivot strictly on rear hinge X=-1.234, Y=+0.615, Z=1.090) ---
+    door_hinge = create_empty("Door_Left_Cabinet", location=(-1.234, 0.615, 1.090), parent=gantry_root)
+    # Center of door relative to hinge: dx = +0.004, dy = 0.050 - 0.615 = -0.565, dz = 0.0
+    create_box(
+        "Door_Left_Outer_Skin",
+        size=(0.016, 1.132, 1.732),
+        location=(0.002, -0.565, 0.0),
+        material=mats["shell"],
+        parent=door_hinge,
+        bevel_width=0.003,
+    )
+    create_box(
+        "Door_Left_Inner_EMIShield",
+        size=(0.012, 1.06, 1.66),
+        location=(0.015, -0.565, 0.0),
+        material=mats["silver_alu"],
+        parent=door_hinge,
+        bevel_width=0.002,
+    )
+    create_box(
+        "Door_Left_Copper_Gasket",
+        size=(0.006, 1.09, 1.69),
+        location=(0.012, -0.565, 0.0),
+        material=mats["cryo_copper"],
+        parent=door_hinge,
+        bevel_width=0.001,
+    )
+    for lz, ltag in ((0.48, "Upper"), (-0.48, "Lower")):
+        create_cylinder(
+            f"Door_Left_CamLock_{ltag}",
+            radius=0.011,
+            depth=0.020,
+            segments=18,
+            location=(-0.001, -1.085, lz),
+            rotation=(0, math.pi / 2, 0),
+            material=mats["silver_alu"],
+            parent=door_hinge,
+        )
 
     # --- Anodized Silver-Aluminum Floor Base Trim (Z = 0.0 to 0.024m) ---
     accents = create_empty("Gantry_Accents", parent=gantry_root)
@@ -562,7 +627,7 @@ def build_asymmetric_cabinet(gantry_root, mats):
         bevel_z=0.002,
     )
 
-    # --- Pure Apple-White Enclosed Top Cryo & Electronics Shroud (matches omega_value.jpg!) ---
+    # --- Pure Apple-White Removable Top 4K Cryo Shroud (matches omega_value.jpg!) ---
     create_rounded_stadium_prism(
         "Gantry_Top_Cryo_Shroud",
         width=1.06,
@@ -575,7 +640,7 @@ def build_asymmetric_cabinet(gantry_root, mats):
         bevel_z=0.016,
     )
 
-    # --- Subtle Flush Lower-Left Service Access Door Hairline Outline (zero Z-fighting!) ---
+    # --- Subtle Flush Lower-Left Front Service Access Door Hairline Outline ---
     door_x, door_z, door_w, door_h, line_t = -1.02, 0.165, 0.30, 0.20, 0.0025
     for dname, sx, sz, dx, dz in (
         ("Top",    door_w, line_t, 0.0,  door_h / 2),
@@ -591,7 +656,6 @@ def build_asymmetric_cabinet(gantry_root, mats):
             parent=accents,
             bevel_width=0.0,
         )
-    # Tiny silver keyhole ring inside upper-left corner of service door (matches omega_value.jpg!)
     create_cylinder(
         "Gantry_Service_Keyhole",
         radius=0.0045, depth=0.003, segments=16,
@@ -601,13 +665,13 @@ def build_asymmetric_cabinet(gantry_root, mats):
         parent=accents,
     )
 
-    return cab_obj, accents
+    return cab_obj, accents, door_hinge
 
 
 # ==============================================================================
 # 2. Protruding Concentric Front Medallion + Silver Collar + Flush Consoles
 # ==============================================================================
-def build_front_medallion_and_consoles(gantry_root, mats):
+def build_front_medallion_and_consoles(gantry_root, mats, door_hinge=None):
     front_group = create_empty("Gantry_Front_Panel", parent=gantry_root)
 
     ang_start = math.radians(-68.0)
@@ -777,16 +841,27 @@ def build_front_medallion_and_consoles(gantry_root, mats):
         material=mats["brand_decal"],
         parent=front_group,
     )
-    # Band 4: Large [U] Shield on flat white left cabinet side wall (PIL y: 180..640 -> v: 0.375..0.824, x: 1520..1880 -> u: 0.742..0.918)
-    add_decal_quad(
-        "Decal_LeftWall_UShield",
-        width=0.150, height=0.210,
-        uv_rect=(0.742, 0.375, 0.918, 0.824),
-        location=(-1.2418, 0.02, 1.24),
-        rotation=(0, 0, -math.pi / 2),
-        material=mats["brand_decal"],
-        parent=front_group,
-    )
+    # Band 4: Large [U] Shield mounted on hinged Left Electronics Service Door
+    if door_hinge is not None:
+        add_decal_quad(
+            "Decal_LeftWall_UShield",
+            width=0.150, height=0.210,
+            uv_rect=(0.742, 0.375, 0.918, 0.824),
+            location=(-0.0078, -0.595, 0.150),
+            rotation=(0, 0, -math.pi / 2),
+            material=mats["brand_decal"],
+            parent=door_hinge,
+        )
+    else:
+        add_decal_quad(
+            "Decal_LeftWall_UShield",
+            width=0.150, height=0.210,
+            uv_rect=(0.742, 0.375, 0.918, 0.824),
+            location=(-1.2418, 0.02, 1.24),
+            rotation=(0, 0, -math.pi / 2),
+            material=mats["brand_decal"],
+            parent=front_group,
+        )
 
     return med_obj
 
@@ -1294,10 +1369,10 @@ def build_mri_scanner():
 
     print("[UIH Apple-Style Builder] Building Asymmetric P-Arch White Cabinet...")
     gantry_group = create_empty("MRI_Gantry", parent=mri_root)
-    build_asymmetric_cabinet(gantry_group, mats)
+    _, _, door_hinge = build_asymmetric_cabinet(gantry_group, mats)
 
     print("[UIH Apple-Style Builder] Building Protruding Circular Medallion & Flush Consoles...")
-    build_front_medallion_and_consoles(gantry_group, mats)
+    build_front_medallion_and_consoles(gantry_group, mats, door_hinge=door_hinge)
 
     print("[UIH Apple-Style Builder] Building 75cm Pure-White Bore & Starlight Vault...")
     build_bore(mri_root, mats)

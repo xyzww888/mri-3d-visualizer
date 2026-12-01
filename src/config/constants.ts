@@ -21,6 +21,25 @@ export interface AnnotationItem {
   specs: Record<string, string>;
 }
 
+export interface CrewDeviceAnchors {
+  techStandbyPos: THREE.Vector3;
+  techStandbyYaw: number;
+  techBedsidePos: THREE.Vector3;
+  techBedsideYaw: number;
+  techConsolePos: THREE.Vector3;
+  techConsoleYaw: number;
+  touchscreenTopTarget: THREE.Vector3;
+  touchscreenBotTarget: THREE.Vector3;
+  patientChestTarget: THREE.Vector3;
+  patientLocalOffset: THREE.Vector3;
+  engStandbyPos: THREE.Vector3;
+  engStandbyYaw: number;
+  engInspectPos: THREE.Vector3;
+  engInspectYaw: number;
+  engProbeTargetA: THREE.Vector3;
+  engProbeTargetB: THREE.Vector3;
+}
+
 export interface DeviceProfile {
   deviceId: string;
   modality: 'MR' | 'MI' | 'CT';
@@ -35,6 +54,7 @@ export interface DeviceProfile {
   supportsTandemSeparation: boolean;
   cameraViews: Record<string, CameraViewPreset>;
   annotations: AnnotationItem[];
+  crewAnchors: CrewDeviceAnchors;
 }
 
 export const UMR_OMEGA_VIEWS: Record<string, CameraViewPreset> = {
@@ -443,7 +463,25 @@ export const DEVICE_PROFILES: Record<string, DeviceProfile> = {
     supportsRotorSpin: false,
     supportsTandemSeparation: false,
     cameraViews: UMR_OMEGA_VIEWS,
-    annotations: UMR_OMEGA_ANNOTATIONS
+    annotations: UMR_OMEGA_ANNOTATIONS,
+    crewAnchors: {
+      techStandbyPos: new THREE.Vector3(-1.02, 0, 1.56),
+      techStandbyYaw: 0.56,
+      techBedsidePos: new THREE.Vector3(-0.68, 0, 1.48),
+      techBedsideYaw: Math.PI * 0.48,
+      techConsolePos: new THREE.Vector3(-1.18, 0, 1.06),
+      techConsoleYaw: 1.96,
+      touchscreenTopTarget: new THREE.Vector3(-0.78, 1.31, 0.87),
+      touchscreenBotTarget: new THREE.Vector3(-0.80, 1.22, 0.87),
+      patientChestTarget: new THREE.Vector3(-0.14, 1.09, 1.54),
+      patientLocalOffset: new THREE.Vector3(0, 0.194, 0.54),
+      engStandbyPos: new THREE.Vector3(1.52, 0, 0.72),
+      engStandbyYaw: -0.68,
+      engInspectPos: new THREE.Vector3(1.24, 0, 0.18),
+      engInspectYaw: -Math.PI * 0.46,
+      engProbeTargetA: new THREE.Vector3(0.76, 1.46, 0.04),
+      engProbeTargetB: new THREE.Vector3(0.70, 1.06, 0.12)
+    }
   },
   'uexplorer-petct': {
     deviceId: 'uexplorer-petct',
@@ -458,7 +496,25 @@ export const DEVICE_PROFILES: Record<string, DeviceProfile> = {
     supportsRotorSpin: true,
     supportsTandemSeparation: true,
     cameraViews: UEXPLORER_VIEWS,
-    annotations: UEXPLORER_ANNOTATIONS
+    annotations: UEXPLORER_ANNOTATIONS,
+    crewAnchors: {
+      techStandbyPos: new THREE.Vector3(-1.04, 0, 2.18),
+      techStandbyYaw: 0.54,
+      techBedsidePos: new THREE.Vector3(-0.68, 0, 2.02),
+      techBedsideYaw: Math.PI * 0.48,
+      techConsolePos: new THREE.Vector3(-1.19, 0, 1.67),
+      techConsoleYaw: 1.96,
+      touchscreenTopTarget: new THREE.Vector3(-0.79, 1.31, 1.48),
+      touchscreenBotTarget: new THREE.Vector3(-0.81, 1.22, 1.48),
+      patientChestTarget: new THREE.Vector3(-0.14, 1.06, 2.04),
+      patientLocalOffset: new THREE.Vector3(0, 0.182, 0.41),
+      engStandbyPos: new THREE.Vector3(1.58, 0, 1.02),
+      engStandbyYaw: -0.72,
+      engInspectPos: new THREE.Vector3(1.28, 0, 0.78),
+      engInspectYaw: -Math.PI * 0.48,
+      engProbeTargetA: new THREE.Vector3(0.74, 1.44, 0.82),
+      engProbeTargetB: new THREE.Vector3(0.68, 1.05, 0.42)
+    }
   },
   'uct-960-plus': {
     deviceId: 'uct-960-plus',
@@ -473,9 +529,33 @@ export const DEVICE_PROFILES: Record<string, DeviceProfile> = {
     supportsRotorSpin: true,
     supportsTandemSeparation: false,
     cameraViews: UCT_960_VIEWS,
-    annotations: UCT_960_ANNOTATIONS
+    annotations: UCT_960_ANNOTATIONS,
+    crewAnchors: {
+      techStandbyPos: new THREE.Vector3(-1.00, 0, 1.28),
+      techStandbyYaw: 0.56,
+      techBedsidePos: new THREE.Vector3(-0.68, 0, 1.24),
+      techBedsideYaw: Math.PI * 0.48,
+      techConsolePos: new THREE.Vector3(-1.18, 0, 0.77),
+      techConsoleYaw: 1.96,
+      touchscreenTopTarget: new THREE.Vector3(-0.78, 1.30, 0.58),
+      touchscreenBotTarget: new THREE.Vector3(-0.80, 1.21, 0.58),
+      patientChestTarget: new THREE.Vector3(-0.14, 1.06, 1.26),
+      patientLocalOffset: new THREE.Vector3(0, 0.182, 0.55),
+      engStandbyPos: new THREE.Vector3(1.48, 0, 0.58),
+      engStandbyYaw: -0.68,
+      engInspectPos: new THREE.Vector3(1.25, 0, 0.08),
+      engInspectYaw: -Math.PI * 0.46,
+      engProbeTargetA: new THREE.Vector3(0.74, 1.50, 0.04),
+      engProbeTargetB: new THREE.Vector3(0.68, 0.90, 0.04)
+    }
   }
 };
+
+export const CREW_MODEL_PATHS = {
+  technician: '/models/human_technician.glb',
+  patient: '/models/human_patient.glb',
+  engineer: '/models/human_engineer.glb'
+} as const;
 
 export const CAMERA_VIEWS = UMR_OMEGA_VIEWS;
 export const ANNOTATIONS_DATA = UMR_OMEGA_ANNOTATIONS;

@@ -167,15 +167,32 @@ export class Viewer {
     this.updateCallbacks.push(callback);
   }
 
+  public setOrbitEnabled(enabled: boolean) {
+    if (enabled && !this.controls.enabled) {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.controls.target.copy(this.camera.position).addScaledVector(forward, 2.4);
+      this.controls.target.y = Math.max(0.35, Math.min(2.2, this.controls.target.y));
+    }
+    this.controls.enabled = enabled;
+    if (!enabled) {
+      this.isAnimatingCamera = false;
+    }
+  }
+
   public setCameraImmediate(pos: THREE.Vector3, target: THREE.Vector3) {
     this.isAnimatingCamera = false;
     this.camera.position.copy(pos);
-    this.controls.target.copy(target);
-    this.controls.update();
+    if (this.controls.enabled) {
+      this.controls.target.copy(target);
+      this.controls.update();
+    } else {
+      this.camera.lookAt(target);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
   public animateCameraTo(targetPos: THREE.Vector3, targetLook: THREE.Vector3, duration: number = 1.0) {
+    this.controls.enabled = true;
     this.cameraTargetPos.copy(targetPos);
     this.cameraTargetLook.copy(targetLook);
     this.cameraLerpAlpha = Math.min(0.09, 1 / (duration * 26));
@@ -198,21 +215,23 @@ export class Viewer {
       const delta = Math.min(this.clock.getDelta(), 0.1);
       const elapsed = this.clock.elapsedTime;
 
-      if (this.isAnimatingCamera) {
-        this.camera.position.lerp(this.cameraTargetPos, this.cameraLerpAlpha);
-        this.controls.target.lerp(this.cameraTargetLook, this.cameraLerpAlpha);
+      if (this.controls.enabled) {
+        if (this.isAnimatingCamera) {
+          this.camera.position.lerp(this.cameraTargetPos, this.cameraLerpAlpha);
+          this.controls.target.lerp(this.cameraTargetLook, this.cameraLerpAlpha);
 
-        if (
-          this.camera.position.distanceTo(this.cameraTargetPos) < 0.015 &&
-          this.controls.target.distanceTo(this.cameraTargetLook) < 0.015
-        ) {
-          this.camera.position.copy(this.cameraTargetPos);
-          this.controls.target.copy(this.cameraTargetLook);
-          this.isAnimatingCamera = false;
+          if (
+            this.camera.position.distanceTo(this.cameraTargetPos) < 0.015 &&
+            this.controls.target.distanceTo(this.cameraTargetLook) < 0.015
+          ) {
+            this.camera.position.copy(this.cameraTargetPos);
+            this.controls.target.copy(this.cameraTargetLook);
+            this.isAnimatingCamera = false;
+          }
         }
-      }
 
-      this.controls.update();
+        this.controls.update();
+      }
 
       for (const cb of this.updateCallbacks) {
         cb(delta, elapsed);

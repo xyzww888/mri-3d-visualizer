@@ -20,6 +20,7 @@ export interface LoadedModelResult {
   setHaloIntensity: (val: number) => void;
   setCutaway: (enabled: boolean) => void;
   setCoilVisibility: (coil: 'head' | 'body', visible: boolean) => void;
+  setPatientOnBed: (present: boolean) => void;
   setWireframe: (wireframe: boolean) => void;
   dispose: () => void;
 }
@@ -61,7 +62,7 @@ export class ModelLoader {
           const allMeshes: THREE.Mesh[] = [];
           const shellMaterials = new Set<THREE.MeshStandardMaterial>();
           const haloMaterials = new Set<THREE.MeshStandardMaterial>();
-          const cutawayOuterMeshes: { mesh: THREE.Mesh; clonedMat: THREE.MeshStandardMaterial }[] = [];
+          const cutawayOuterMeshes: THREE.Mesh[] = [];
 
           const cutawayMeshNames = new Set([
             'gantry_shell_main',
@@ -119,15 +120,23 @@ export class ModelLoader {
                 }
               });
 
-              if (cutawayMeshNames.has(lname)) {
+              const isCutawayShell =
+                cutawayMeshNames.has(lname) ||
+                lname.startsWith('gantry_shell_main') ||
+                lname.startsWith('door_left_') ||
+                lname.startsWith('bore_lining') ||
+                lname.startsWith('bore_lower_u_trough') ||
+                lname.startsWith('bore_trough_cheek');
+
+              if (isCutawayShell && !Array.isArray(mesh.material)) {
                 const orig = mesh.material as THREE.MeshStandardMaterial;
-                if (orig) {
+                if (orig && orig.clone) {
                   const cloned = orig.clone();
                   mesh.material = cloned;
                   if ((orig.name || '').toLowerCase().includes('mat_mri_shell')) {
                     shellMaterials.add(cloned);
                   }
-                  cutawayOuterMeshes.push({ mesh, clonedMat: cloned });
+                  cutawayOuterMeshes.push(mesh);
                 }
               }
             }
@@ -144,6 +153,8 @@ export class ModelLoader {
           const initialBedZ = movableBed ? (movableBed as THREE.Object3D).position.z : 1.94;
           const bedTravelDistance = profile.bedTravelMeters;
           const initialCtZ = ctFrontUnit ? (ctFrontUnit as THREE.Object3D).position.z : 0;
+          const baseHeadCoilY = headCoilGroup ? (headCoilGroup as THREE.Object3D).position.y : 0.088;
+          const baseBodyCoilY = bodyCoilGroup ? (bodyCoilGroup as THREE.Object3D).position.y : 0.085;
 
           resolve({
             root,
@@ -190,11 +201,13 @@ export class ModelLoader {
               if (ctRotor && profile.modality === 'MI') {
                 (ctRotor as THREE.Object3D).visible = enabled;
               }
-              cutawayOuterMeshes.forEach(({ clonedMat }) => {
-                clonedMat.transparent = enabled;
-                clonedMat.opacity = enabled ? 0.16 : 1.0;
-                clonedMat.depthWrite = !enabled;
-                clonedMat.needsUpdate = true;
+              cutawayOuterMeshes.forEach((m) => {
+                const mat = m.material as THREE.MeshStandardMaterial;
+                if (!mat) return;
+                mat.transparent = enabled;
+                mat.opacity = enabled ? 0.16 : 1.0;
+                mat.depthWrite = !enabled;
+                mat.needsUpdate = true;
               });
             },
             setCoilVisibility: (coil: 'head' | 'body', visible: boolean) => {
@@ -203,6 +216,14 @@ export class ModelLoader {
               }
               if (coil === 'body' && bodyCoilGroup) {
                 (bodyCoilGroup as THREE.Object3D).visible = visible;
+              }
+            },
+            setPatientOnBed: (present: boolean) => {
+              if (headCoilGroup) {
+                (headCoilGroup as THREE.Object3D).position.y = baseHeadCoilY + (present ? 0.022 : 0.0);
+              }
+              if (bodyCoilGroup) {
+                (bodyCoilGroup as THREE.Object3D).position.y = baseBodyCoilY + (present ? 0.095 : 0.0);
               }
             },
             setWireframe: (wf: boolean) => {
@@ -258,6 +279,7 @@ export class ModelLoader {
             setHaloIntensity: () => {},
             setCutaway: () => {},
             setCoilVisibility: () => {},
+            setPatientOnBed: () => {},
             setWireframe: (wf: boolean) => {
               meshes.forEach((m) => {
                 if (m.material && 'wireframe' in m.material) {
