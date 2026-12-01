@@ -466,6 +466,38 @@ def build_uexplorer_service_fru():
     add_cyl("PET_Strainer_BlueCanister", 0.040, 0.135, mats["coolant_blue"], pet_strainer, (0.0, 0.0, -0.006), segs=22, bevel=0.005)
     add_cyl("PET_Strainer_TiHexDrive", 0.020, 0.020, mats["titanium"], pet_strainer, (0.0, 0.0, -0.082), segs=6)
 
+    # ==========================================================================
+    # 7. 505ps TOF MASTER CLOCK & COINCIDENCE OPTICAL HUB (`FRU_TOF_Clock_Sync`)
+    #    Location: Blender (0.58, -0.500, 1.62) -> Three.js (0.58, 1.62, 0.500)
+    # ==========================================================================
+    tof_origin = (0.58, -0.500, 1.62)
+    tof_hub = create_empty("FRU_TOF_Clock_Sync", location=tof_origin, parent=root)
+    add_box("TOF_Sync_Chassis", (0.20, 0.034, 0.145), mats["alu_chassis"], tof_hub, (0.0, 0.006, 0.0), bevel=0.003)
+    add_box("TOF_Sync_DarkFace", (0.175, 0.008, 0.120), mats["dark_anodized"], tof_hub, (0.0, -0.012, 0.0), bevel=0.002)
+    add_box("TOF_Sync_TealPCB_Core", (0.16, 0.012, 0.105), mats["pcb_teal"], tof_hub, (0.0, 0.026, 0.0), bevel=0.001)
+    add_box("TOF_Sync_Status_LED", (0.045, 0.006, 0.009), mats["led_ok"], tof_hub, (-0.052, -0.017, 0.042), bevel=0.001)
+    for si in range(4):
+        sx = -0.045 + si * 0.030
+        add_cyl(f"TOF_Sync_ClockSMA_{si}", 0.0065, 0.018, mats["brass_gold"], tof_hub,
+                (sx, -0.018, -0.026), (math.pi * 0.5, 0.0, 0.0), segs=12)
+
+    tof_bolts = create_empty("Fastener_TOF_Sync_Bolts", location=tof_origin, parent=root)
+    for bx in (-0.090, 0.090):
+        for bz in (-0.058, 0.058):
+            add_cyl(f"TOF_Sync_Bolt_{bx:.2f}_{bz:.2f}", 0.007, 0.018, mats["titanium"], tof_bolts,
+                    (bx, -0.016, bz), (math.pi * 0.5, 0.0, 0.0), segs=6, bevel=0.001)
+
+    qsfp_origin = (0.642, -0.514, 1.646)
+    tof_qsfp = create_empty("Conn_TOF_Sync_QSFP", location=qsfp_origin, parent=root)
+    add_box("TOF_QSFP_CagePlug", (0.030, 0.026, 0.020), mats["dark_anodized"], tof_qsfp, (0.0, -0.004, 0.0), bevel=0.002)
+    add_box("TOF_QSFP_AquaBoot", (0.022, 0.020, 0.014), mats["fiber_cyan"], tof_qsfp, (0.0, -0.020, 0.0), bevel=0.001)
+    add_pipe_curve("TOF_QSFP_FiberTrunk", [
+        (0.0, -0.026, 0.0),
+        (0.055, -0.028, -0.032),
+        (0.115, -0.010, -0.095),
+        (0.135, 0.006, -0.175),
+    ], 0.0052, mats["fiber_cyan"], tof_qsfp)
+
     bpy.context.view_layer.update()
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
 

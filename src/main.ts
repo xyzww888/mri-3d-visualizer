@@ -36,7 +36,7 @@ class App {
   public annotations!: Annotations;
   public guiControls!: GUIControls;
   public modelResult!: LoadedModelResult;
-  public currentProfile: DeviceProfile = DEVICE_PROFILES['umr-omega-30t'];
+  public currentProfile: DeviceProfile = DEVICE_PROFILES['uexplorer-petct'];
   public isReady = false;
 
   private bedProgress = 0;
@@ -61,8 +61,9 @@ class App {
 
   constructor() {
     const paramModel = new URLSearchParams(window.location.search).get('model');
-    if (paramModel === 'uexplorer') this.currentProfile = DEVICE_PROFILES['uexplorer-petct'];
+    if (paramModel === 'mr' || paramModel === 'umr') this.currentProfile = DEVICE_PROFILES['umr-omega-30t'];
     else if (paramModel === 'uct') this.currentProfile = DEVICE_PROFILES['uct-960-plus'];
+    else if (paramModel === 'uexplorer' || paramModel === 'mi') this.currentProfile = DEVICE_PROFILES['uexplorer-petct'];
 
     this.loadingOverlay = new LoadingOverlay();
     this.loadingOverlay.update(15, '初始化纯净白演播室渲染管线...');
@@ -240,9 +241,12 @@ class App {
       this.lighting,
       this.environment,
       this.modelResult,
+      this.currentProfile,
       {
         onBedToggle: () => this.toggleBedMovement(),
         onCoilsToggle: (enabled) => this.setCoilsMounted(enabled),
+        onRotorToggle: (enabled) => this.setRotorSpinning(enabled),
+        onTandemToggle: (separated) => this.setTandemSeparated(separated),
         onCutawayToggle: (enabled) => this.setCutawayMode(enabled),
         onLaserToggle: (enabled) => this.setLaserMode(enabled),
         onStudioThemeToggle: (dark) => this.setStudioTheme(dark),

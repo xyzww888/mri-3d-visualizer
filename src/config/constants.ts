@@ -329,18 +329,18 @@ export const UEXPLORER_ANNOTATIONS: AnnotationItem[] = [
   {
     id: 'tandem-rail',
     index: 6,
-    name: '恒温水冷热交换舱 & CT/PET 分离导轨',
-    shortLabel: '液冷与分离导轨',
+    name: '55cm 双机架分离导轨 & 8 环恒温水冷舱',
+    shortLabel: '55cm 分离检修通道',
     category: '可服务性设计',
-    position: new THREE.Vector3(-0.62, 2.34, -0.56),
+    position: new THREE.Vector3(0.54, 1.24, 0.56),
     targetView: {
-      position: new THREE.Vector3(-3.35, 2.15, 2.25),
-      target: new THREE.Vector3(-0.35, 1.15, 0.45)
+      position: new THREE.Vector3(2.85, 1.72, 2.05),
+      target: new THREE.Vector3(0.42, 1.12, 0.55)
     },
-    description: '机顶收纳恒温水冷分配器，底座铺设重型滑移导轨：开启导轨分离可将前段 CT 滑出 55cm 打开内部检修通道。',
+    description: '底座铺设双联重型直线导轨与防溜锁销，可将前段 160 层 CT 滑出 55 cm 打开内部维修通道，实现 R1-M02 LYSO/SiPM 探测器卡匣与 18℃ 水冷系统的轴向免拆外框快换。',
     specs: {
       '检修分离行程': '前段 CT 沿导轨前移 55 cm',
-      '精密温控': '恒温冷冻水环路 + 干燥除湿风冷'
+      '精密温控': '18.0 ± 0.1 ℃ 恒温冷冻水微通道'
     }
   }
 ];
@@ -450,39 +450,6 @@ export const UCT_960_ANNOTATIONS: AnnotationItem[] = [
 ];
 
 export const DEVICE_PROFILES: Record<string, DeviceProfile> = {
-  'umr-omega-30t': {
-    deviceId: 'umr-omega-30t',
-    modality: 'MR',
-    title: 'UNITED IMAGING · uMR Omega',
-    subtitle: '3.0T · 75cm Ultra-Wide Bore · uAIFI Inside',
-    badgeLabel: 'uMR Omega 3.0T · 75cm 极简高模',
-    gltfPath: '/models/mri_scanner.glb',
-    bedTravelMeters: 1.30,
-    cutawayLabel: '97cm 超导磁体透视',
-    supportsCoils: true,
-    supportsRotorSpin: false,
-    supportsTandemSeparation: false,
-    cameraViews: UMR_OMEGA_VIEWS,
-    annotations: UMR_OMEGA_ANNOTATIONS,
-    crewAnchors: {
-      techStandbyPos: new THREE.Vector3(-1.02, 0, 1.56),
-      techStandbyYaw: 0.56,
-      techBedsidePos: new THREE.Vector3(-0.68, 0, 1.48),
-      techBedsideYaw: Math.PI * 0.48,
-      techConsolePos: new THREE.Vector3(-1.18, 0, 1.06),
-      techConsoleYaw: 1.96,
-      touchscreenTopTarget: new THREE.Vector3(-0.78, 1.31, 0.87),
-      touchscreenBotTarget: new THREE.Vector3(-0.80, 1.22, 0.87),
-      patientChestTarget: new THREE.Vector3(-0.14, 1.09, 1.54),
-      patientLocalOffset: new THREE.Vector3(0, 0.194, 0.54),
-      engStandbyPos: new THREE.Vector3(1.52, 0, 0.72),
-      engStandbyYaw: -0.68,
-      engInspectPos: new THREE.Vector3(1.24, 0, 0.18),
-      engInspectYaw: -Math.PI * 0.46,
-      engProbeTargetA: new THREE.Vector3(0.76, 1.46, 0.04),
-      engProbeTargetB: new THREE.Vector3(0.70, 1.06, 0.12)
-    }
-  },
   'uexplorer-petct': {
     deviceId: 'uexplorer-petct',
     modality: 'MI',
@@ -514,6 +481,39 @@ export const DEVICE_PROFILES: Record<string, DeviceProfile> = {
       engInspectYaw: -Math.PI * 0.48,
       engProbeTargetA: new THREE.Vector3(0.74, 1.44, 0.82),
       engProbeTargetB: new THREE.Vector3(0.68, 1.05, 0.42)
+    }
+  },
+  'umr-omega-30t': {
+    deviceId: 'umr-omega-30t',
+    modality: 'MR',
+    title: 'UNITED IMAGING · uMR Omega',
+    subtitle: '3.0T · 75cm Ultra-Wide Bore · uAIFI Inside',
+    badgeLabel: 'uMR Omega 3.0T · 75cm 极简高模',
+    gltfPath: '/models/mri_scanner.glb',
+    bedTravelMeters: 1.30,
+    cutawayLabel: '97cm 超导磁体透视',
+    supportsCoils: true,
+    supportsRotorSpin: false,
+    supportsTandemSeparation: false,
+    cameraViews: UMR_OMEGA_VIEWS,
+    annotations: UMR_OMEGA_ANNOTATIONS,
+    crewAnchors: {
+      techStandbyPos: new THREE.Vector3(-1.02, 0, 1.56),
+      techStandbyYaw: 0.56,
+      techBedsidePos: new THREE.Vector3(-0.68, 0, 1.48),
+      techBedsideYaw: Math.PI * 0.48,
+      techConsolePos: new THREE.Vector3(-1.18, 0, 1.06),
+      techConsoleYaw: 1.96,
+      touchscreenTopTarget: new THREE.Vector3(-0.78, 1.31, 0.87),
+      touchscreenBotTarget: new THREE.Vector3(-0.80, 1.22, 0.87),
+      patientChestTarget: new THREE.Vector3(-0.14, 1.09, 1.54),
+      patientLocalOffset: new THREE.Vector3(0, 0.194, 0.54),
+      engStandbyPos: new THREE.Vector3(1.52, 0, 0.72),
+      engStandbyYaw: -0.68,
+      engInspectPos: new THREE.Vector3(1.24, 0, 0.18),
+      engInspectYaw: -Math.PI * 0.46,
+      engProbeTargetA: new THREE.Vector3(0.76, 1.46, 0.04),
+      engProbeTargetB: new THREE.Vector3(0.70, 1.06, 0.12)
     }
   },
   'uct-960-plus': {
@@ -557,9 +557,9 @@ export const CREW_MODEL_PATHS = {
   engineer: '/models/human_engineer.glb'
 } as const;
 
-export const CAMERA_VIEWS = UMR_OMEGA_VIEWS;
-export const ANNOTATIONS_DATA = UMR_OMEGA_ANNOTATIONS;
+export const CAMERA_VIEWS = UEXPLORER_VIEWS;
+export const ANNOTATIONS_DATA = UEXPLORER_ANNOTATIONS;
 export const MODEL_CONFIG = {
-  gltfPath: '/models/mri_scanner.glb',
+  gltfPath: '/models/uexplorer.glb',
   dracoDecoderPath: 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
 };

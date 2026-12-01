@@ -5,11 +5,13 @@ import { Lighting } from '../core/Lighting';
 import { Environment } from '../core/Environment';
 import { LoadedModelResult } from '../components/ModelLoader';
 import { CrewRole } from '../components/HumanCrew';
-import { CAMERA_VIEWS } from '../config/constants';
+import { DeviceProfile } from '../config/constants';
 
 export interface GUICallbacks {
   onBedToggle: () => void;
   onCoilsToggle: (enabled: boolean) => void;
+  onRotorToggle: (enabled: boolean) => void;
+  onTandemToggle: (separated: boolean) => void;
   onCutawayToggle: (enabled: boolean) => void;
   onLaserToggle: (enabled: boolean) => void;
   onStudioThemeToggle: (dark: boolean) => void;
@@ -28,6 +30,7 @@ export class GUIControls {
     lighting: Lighting,
     environment: Environment,
     model: LoadedModelResult,
+    profile: DeviceProfile,
     callbacks: GUICallbacks
   ) {
     this.gui = new GUI({ title: '光影与工程微调' });
@@ -58,14 +61,16 @@ export class GUIControls {
       .add(crewParams, 'techHeight', 1.55, 1.92, 0.01)
       .name('技师人机身高 (m)')
       .onChange((h: number) => callbacks.onTechHeightChange(h));
-    crewFolder.add(crewParams, 'simClinical').name('模拟技师摆位进床');
-    crewFolder.add(crewParams, 'simService').name('模拟工程师开盖检修');
+    crewFolder.add(crewParams, 'simClinical').name('自动演示：技师摆位进床');
+    crewFolder.add(crewParams, 'simService').name('自动演示：工程师检修');
 
     const mechFolder = this.gui.addFolder('检查床与组件控制');
     const mechParams = {
       progress: 0,
       toggleAction: () => callbacks.onBedToggle(),
       mountCoils: false,
+      rotorSpin: false,
+      tandemOpen: false,
       cutawayMode: false,
       laserAlignment: false,
       darkStudio: false
@@ -75,13 +80,28 @@ export class GUIControls {
       .name('检查床进孔行程')
       .onChange((v: number) => model.setBedProgress(v));
     mechFolder.add(mechParams, 'toggleAction').name('推进 / 退回检查床');
-    mechFolder
-      .add(mechParams, 'mountCoils')
-      .name('装配 uAIFI 射频线圈')
-      .onChange((v: boolean) => callbacks.onCoilsToggle(v));
+
+    if (profile.supportsCoils) {
+      mechFolder
+        .add(mechParams, 'mountCoils')
+        .name('装配 uAIFI 射频线圈')
+        .onChange((v: boolean) => callbacks.onCoilsToggle(v));
+    }
+    if (profile.supportsRotorSpin) {
+      mechFolder
+        .add(mechParams, 'rotorSpin')
+        .name('CT 滑环球管旋转')
+        .onChange((v: boolean) => callbacks.onRotorToggle(v));
+    }
+    if (profile.supportsTandemSeparation) {
+      mechFolder
+        .add(mechParams, 'tandemOpen')
+        .name('55cm 导轨分离检修')
+        .onChange((v: boolean) => callbacks.onTandemToggle(v));
+    }
     mechFolder
       .add(mechParams, 'cutawayMode')
-      .name('97cm 净磁体透视')
+      .name(profile.cutawayLabel)
       .onChange((v: boolean) => callbacks.onCutawayToggle(v));
     mechFolder
       .add(mechParams, 'laserAlignment')
@@ -160,8 +180,8 @@ export class GUIControls {
       });
 
     const viewFolder = this.gui.addFolder('快速视角切换');
-    Object.keys(CAMERA_VIEWS).forEach((k) => {
-      const preset = CAMERA_VIEWS[k];
+    Object.keys(profile.cameraViews).forEach((k) => {
+      const preset = profile.cameraViews[k];
       viewFolder
         .add(
           {

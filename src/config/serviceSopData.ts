@@ -103,6 +103,20 @@ export interface ServiceSopSpec {
 }
 
 export const DEVICE_IETM_CONFIG: Record<IetmSupportedDeviceId, DeviceIetmConfig> = {
+  'uexplorer-petct': {
+    deviceId: 'uexplorer-petct',
+    eyebrow: 'uAI SERVICE · uEXPLORER 探索者 IETM',
+    fruGlbPath: '/models/uexplorer_service_fru.glb',
+    fruPackageName: 'UEXPLORER_Service_FRU_Package',
+    toolSectionTitle: '当前手持工具 (精密定扭与 ESD 防呆校验)',
+    hazardSelectWarning: '注意：当前手持无扭矩限位粗柄钢扳手，操作 LYSO 微晶探测器卡匣将引发过扭矩碎裂风险！',
+    hazardBlockError:
+      '🚨 晶体脆裂与过扭矩安全拦截！LYSO 闪烁微晶阵列与钨准直隔板严禁使用无定扭粗柄钢扳手，请切换「定扭钛合金扳手」或「ESD 光纤快插工具」。',
+    defaultFaultCode: 'ERR-PET-302',
+    defaultSopId: 'SOP-PET-302',
+    faultCodes: ['ERR-PET-302', 'ERR-PET-408', 'ERR-PET-105', 'MI-NORMAL'],
+    sopIds: ['SOP-PET-302', 'SOP-PET-408', 'SOP-PET-105']
+  },
   'umr-omega-30t': {
     deviceId: 'umr-omega-30t',
     eyebrow: 'uAI SERVICE · uMR Omega 3.0T IETM',
@@ -116,20 +130,6 @@ export const DEVICE_IETM_CONFIG: Record<IetmSupportedDeviceId, DeviceIetmConfig>
     defaultSopId: 'SOP-RF-204',
     faultCodes: ['ERR-RF-204', 'ERR-CRYO-401', 'ERR-COOL-108', 'NORMAL'],
     sopIds: ['SOP-RF-204', 'SOP-CRYO-401', 'SOP-COOL-108']
-  },
-  'uexplorer-petct': {
-    deviceId: 'uexplorer-petct',
-    eyebrow: 'uAI SERVICE · uEXPLORER 探索者 IETM',
-    fruGlbPath: '/models/uexplorer_service_fru.glb',
-    fruPackageName: 'UEXPLORER_Service_FRU_Package',
-    toolSectionTitle: '当前手持工具 (精密定扭与 ESD 防呆校验)',
-    hazardSelectWarning: '注意：当前手持无扭矩限位粗柄钢扳手，操作 LYSO 微晶探测器卡匣将引发过扭矩碎裂风险！',
-    hazardBlockError:
-      '🚨 晶体脆裂与过扭矩安全拦截！LYSO 闪烁微晶阵列与钨准直隔板严禁使用无定扭粗柄钢扳手，请切换「定扭钛合金扳手」或「ESD 光纤快插工具」。',
-    defaultFaultCode: 'ERR-PET-302',
-    defaultSopId: 'SOP-PET-302',
-    faultCodes: ['ERR-PET-302', 'ERR-PET-105', 'MI-NORMAL'],
-    sopIds: ['SOP-PET-302', 'SOP-PET-105']
   }
 };
 
@@ -534,6 +534,49 @@ export const FAULT_SCENARIOS: Record<string, FaultScenarioSpec> = {
     focusCamera: {
       position: new THREE.Vector3(2.12, 1.32, 1.38),
       target: new THREE.Vector3(0.60, 0.82, 0.48)
+    }
+  },
+
+  'ERR-PET-408': {
+    code: 'ERR-PET-408',
+    deviceId: 'uexplorer-petct',
+    optionLabel: 'ERR-PET-408 · 505ps TOF 主时钟与光符合汇聚失锁',
+    title: 'ERR-PET-408 · 8 环 505ps TOF 主时钟分发与光汇聚失锁',
+    subsystem: '55cm 分离舱 · 右上扇区 TOF 主时钟枢纽',
+    severity: 'critical',
+    symptom: 'Ring-1 与 Ring-2 环间符合事件时间窗漂移至 1.4 ns，505ps TOF 重建增益下降且面板状态灯转红。',
+    faultPrimaryNodes: ['FRU_TOF_Clock_Sync'],
+    suspectUpstreamNodes: ['Conn_TOF_Sync_QSFP', 'Switch_PET_Bias_LOTO'],
+    requiresTandemOpen: true,
+    testPoints: [
+      {
+        id: 'TP-TOF-OPT',
+        label: 'TP-TOF-OPT QSFP+ 上行光功率',
+        targetNode: 'Conn_TOF_Sync_QSFP',
+        nominalRange: '-6.0 ~ -1.0 dBm',
+        normalReading: '-2.8 dBm',
+        faultReading: '-2.9 dBm',
+        isPassInFault: true,
+        probeWorldPos: new THREE.Vector3(0.64, 1.65, 0.52)
+      },
+      {
+        id: 'TP-TOF-JITTER',
+        label: 'TP-TOF-JITTER 156.25MHz 时钟抖动',
+        targetNode: 'FRU_TOF_Clock_Sync',
+        nominalRange: '<= 2.0 ps RMS',
+        normalReading: '1.1 ps RMS',
+        faultReading: '48.6 ps RMS (锁相环失锁)',
+        isPassInFault: false,
+        probeWorldPos: new THREE.Vector3(0.58, 1.62, 0.52)
+      }
+    ],
+    rootCauseSummary:
+      '上行 QSFP+ 光强 (-2.9 dBm) 正常；TOF 时钟分发枢纽内飞秒锁相环晶振失锁 (48.6 ps RMS)，需滑开 55cm 通道更换主时钟汇聚 FRU。',
+    partNumber: 'UIH-MI-80518 (FRU_TOF_Clock_Sync)',
+    recommendedSopId: 'SOP-PET-408',
+    focusCamera: {
+      position: new THREE.Vector3(2.15, 1.82, 1.42),
+      target: new THREE.Vector3(0.56, 1.56, 0.50)
     }
   }
 };
@@ -1241,6 +1284,157 @@ export const SERVICE_SOPS: Record<string, ServiceSopSpec> = {
         cameraView: {
           position: new THREE.Vector3(2.65, 1.58, 1.85),
           target: new THREE.Vector3(0.48, 0.95, 0.55)
+        }
+      }
+    ]
+  },
+
+  'SOP-PET-408': {
+    id: 'SOP-PET-408',
+    deviceId: 'uexplorer-petct',
+    optionLabel: 'SOP-MI-03 · 55cm 通道内更换 505ps TOF 主时钟枢纽',
+    title: 'SOP-MI-03 · 更换 505ps TOF 主时钟分发与光汇聚单元',
+    fruName: 'FRU_TOF_Clock_Sync',
+    partNumber: 'UIH-MI-80518',
+    estimatedMinutes: 22,
+    relatedFaultCode: 'ERR-PET-408',
+    steps: [
+      {
+        stepIndex: 1,
+        id: 'tof-step-1',
+        title: '滑开前段 CT 机架 55 cm 并落下机械防溜销',
+        actionType: 'disassemble',
+        targetPartKey: 'Latch_Tandem_Seam_Clamp',
+        clickMeshPrefixes: ['tandem_latch_', 'tandem_lock_', 'ct_shell_main', 'medallion_', 'pet_tandem_rail'],
+        requiredTool: 'titanium_hex',
+        torqueOrSpec: '导轨分离行程 550 mm',
+        instruction: '解锁赤道快拆锁扣，驱动前段 CT 沿导轨前滑 55 cm 并在地面导轨插入防溜销，暴露右上象限 TOF 时钟枢纽。',
+        targetStateValues: {
+          Tandem_Gantry_Separation: 1,
+          Latch_Tandem_Seam_Clamp: 1,
+          Lock_Tandem_Rail_Pin: 1
+        },
+        arrowOrigin: new THREE.Vector3(1.08, 1.12, 0.56),
+        arrowDir: new THREE.Vector3(0, 0, 1),
+        engineerPos: new THREE.Vector3(1.36, 0, 0.44),
+        engineerYaw: -1.32,
+        ikTarget: new THREE.Vector3(1.04, 1.12, 0.54),
+        cameraView: {
+          position: new THREE.Vector3(2.75, 1.82, 1.92),
+          target: new THREE.Vector3(0.48, 1.32, 0.55)
+        }
+      },
+      {
+        stepIndex: 2,
+        id: 'tof-step-2',
+        title: '断开 58.5V 偏置 LOTO 电源开关',
+        actionType: 'disassemble',
+        targetPartKey: 'PET_Bias_Rotary_Handle',
+        clickMeshPrefixes: ['pet_loto_', 'pet_bias_', 'pet_tp_hv_'],
+        requiredTool: 'esd_kit',
+        torqueOrSpec: 'LOTO OFF 位挂牌',
+        instruction: '佩戴 ESD 防静电腕带并将右下侧 LOTO 主开关旋至 OFF 位，切断扇区高压及时钟背板偏置。',
+        targetStateValues: {
+          Tandem_Gantry_Separation: 1,
+          Latch_Tandem_Seam_Clamp: 1,
+          Lock_Tandem_Rail_Pin: 1,
+          PET_Bias_Rotary_Handle: 1
+        },
+        arrowOrigin: new THREE.Vector3(0.70, 1.32, 0.56),
+        arrowDir: new THREE.Vector3(0, -1, 0),
+        engineerPos: new THREE.Vector3(1.20, 0, 0.46),
+        engineerYaw: -1.30,
+        ikTarget: new THREE.Vector3(0.72, 1.33, 0.53),
+        cameraView: {
+          position: new THREE.Vector3(2.05, 1.65, 1.38),
+          target: new THREE.Vector3(0.62, 1.44, 0.52)
+        }
+      },
+      {
+        stepIndex: 3,
+        id: 'tof-step-3',
+        title: '拔除 QSFP+ 上行光符合主干插头',
+        actionType: 'disassemble',
+        targetPartKey: 'Conn_TOF_Sync_QSFP',
+        clickMeshPrefixes: ['tof_qsfp_'],
+        requiredTool: 'esd_kit',
+        torqueOrSpec: 'QSFP+ 拉环解锁 · 端面洁净防尘',
+        instruction: '使用 ESD 光纤工具轻拉天青色 QSFP+ 解锁拉环，沿 +Z 拔出光符合汇聚主干光纤并套防尘帽。',
+        targetStateValues: {
+          Tandem_Gantry_Separation: 1,
+          Latch_Tandem_Seam_Clamp: 1,
+          Lock_Tandem_Rail_Pin: 1,
+          PET_Bias_Rotary_Handle: 1,
+          Conn_TOF_Sync_QSFP: 1
+        },
+        arrowOrigin: new THREE.Vector3(0.64, 1.65, 0.55),
+        arrowDir: new THREE.Vector3(0, 0, 1),
+        engineerPos: new THREE.Vector3(1.16, 0, 0.48),
+        engineerYaw: -1.32,
+        ikTarget: new THREE.Vector3(0.64, 1.64, 0.54),
+        cameraView: {
+          position: new THREE.Vector3(1.88, 1.78, 1.28),
+          target: new THREE.Vector3(0.58, 1.60, 0.52)
+        }
+      },
+      {
+        stepIndex: 4,
+        id: 'tof-step-4',
+        title: '旋松 4 颗定扭螺钉并抽出更换 TOF 时钟枢纽',
+        actionType: 'replace',
+        targetPartKey: 'FRU_TOF_Clock_Sync',
+        clickMeshPrefixes: ['tof_sync_'],
+        requiredTool: 'titanium_hex',
+        torqueOrSpec: 'M4 定扭螺钉 × 4 · 备件 UIH-MI-80518',
+        instruction: '用定扭钛合金扳手旋出四角螺钉，沿 +Z 平稳抽出故障时钟板更换新备件。',
+        targetStateValues: {
+          Tandem_Gantry_Separation: 1,
+          Latch_Tandem_Seam_Clamp: 1,
+          Lock_Tandem_Rail_Pin: 1,
+          PET_Bias_Rotary_Handle: 1,
+          Conn_TOF_Sync_QSFP: 1,
+          Fastener_TOF_Sync_Bolts: 1,
+          FRU_TOF_Clock_Sync: 1
+        },
+        marksFaultResolved: true,
+        arrowOrigin: new THREE.Vector3(0.58, 1.62, 0.56),
+        arrowDir: new THREE.Vector3(0, 0, 1),
+        engineerPos: new THREE.Vector3(1.16, 0, 0.52),
+        engineerYaw: -1.28,
+        ikTarget: new THREE.Vector3(0.58, 1.62, 0.62),
+        cameraView: {
+          position: new THREE.Vector3(1.92, 1.78, 1.32),
+          target: new THREE.Vector3(0.58, 1.60, 0.58)
+        }
+      },
+      {
+        stepIndex: 5,
+        id: 'tof-step-5',
+        title: '复装锁紧、插回 QSFP+ 合闸校验 1.1 ps 并合拢双机架',
+        actionType: 'reassemble',
+        targetPartKey: 'Latch_Tandem_Seam_Clamp',
+        clickMeshPrefixes: ['tof_', 'pet_loto_', 'pet_bias_', 'tandem_', 'ct_shell_main'],
+        requiredTool: 'titanium_hex',
+        torqueOrSpec: '定扭 2.2 N·m · 时钟抖动 <= 1.2 ps RMS',
+        instruction: '装回新时钟枢纽并定扭紧固，插回 QSFP+ 光纤与合上 LOTO 电源，确认状态灯转绿后合拢 55cm 检修通道。',
+        targetStateValues: {
+          Tandem_Gantry_Separation: 0,
+          Latch_Tandem_Seam_Clamp: 0,
+          Lock_Tandem_Rail_Pin: 0,
+          PET_Bias_Rotary_Handle: 0,
+          Conn_TOF_Sync_QSFP: 0,
+          Fastener_TOF_Sync_Bolts: 0,
+          FRU_TOF_Clock_Sync: 0
+        },
+        marksFaultResolved: true,
+        arrowOrigin: new THREE.Vector3(0.58, 1.62, 0.72),
+        arrowDir: new THREE.Vector3(0, 0, -1),
+        engineerPos: new THREE.Vector3(1.36, 0, 0.44),
+        engineerYaw: -1.32,
+        ikTarget: new THREE.Vector3(1.04, 1.12, 0.54),
+        cameraView: {
+          position: new THREE.Vector3(2.75, 1.78, 1.95),
+          target: new THREE.Vector3(0.48, 1.30, 0.55)
         }
       }
     ]

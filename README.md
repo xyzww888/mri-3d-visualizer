@@ -133,14 +133,14 @@ git push -u origin main
 
 ---
 
-## 🔬 新增：MR / MI / CT 三模态设备矩阵与云端精修指南
+## 🔬 MI / MR / CT 三模态旗舰设备矩阵（默认首屏展示 MI `uEXPLORER® 探索者`）
 
-本仓库现已扩充支持联影三大旗舰模态设备，顶部导航栏可直接切换预览（亦可通过 `?model=uexplorer` 或 `?model=uct` 参数直达）：
+本仓库完整支持联影三大旗舰模态设备，默认以 **MI `uEXPLORER® 探索者`** 作为旗舰首发场景，顶部导航栏可直接切换预览（亦可通过 `?model=mr` 或 `?model=uct` 参数直达）：
 
 | 模态 | 机型 | 运行时模型路径 | Blender 自动化生成脚本 |
 | :--- | :--- | :--- | :--- |
+| **MI (默认旗舰)** | **uEXPLORER® 探索者**（76cm 孔径 · 194cm 8环全景 PET + 160层 CT） | `public/models/uexplorer.glb` | `blender/generate_uexplorer_textures.py` + `blender/build_uexplorer.py` |
 | **MR** | **uMR Omega 3.0T**（75cm 孔径 · 97cm 超导磁体） | `public/models/mri_scanner.glb` | `blender/generate_textures.py` + `blender/build_mri_scanner.py` |
-| **MI** | **uEXPLORER® 探索者**（76cm 孔径 · 194cm 8环全景 PET + 160层 CT） | `public/models/uexplorer.glb` | `blender/generate_uexplorer_textures.py` + `blender/build_uexplorer.py` |
 | **CT** | **uCT 960+ 宽体螺旋CT**（82cm 孔径 · 320排宽体探测器） | `public/models/uct_scanner.glb` | `blender/build_uexplorer.py -- --ct-only` |
 
 ### 云端 Blender 一键重烘焙命令 (`uEXPLORER` & `uCT 960+`)
@@ -210,6 +210,7 @@ blender --background --python blender/build_umr_service_fru.py
 * **55cm 双机架导轨分离检修舱（按需挂载 `public/models/uexplorer_service_fru.glb`）**：
   * **导轨防溜与高压安全联锁**：赤道合拢快拆锁扣（`Latch_Tandem_Seam_Clamp`）、地面重型导轨机械防溜插销（`Lock_Tandem_Rail_Pin`）与右侧端板 **58.5V SiPM 高压偏置 LOTO 隔离开关**（`Switch_PET_Bias_LOTO`）。
   * **第 1 环 02 扇区（`R1-M02`）全数字 `LYSO/SiPM` 探测器卡匣（`FRU_PET_Detector_Cassette`）**：移除弧形钨/坡莫合金扇区屏蔽端盖（`Cover_PET_Sector_Shield`）、分离 `505 ps` MPO 光符合光纤带（`Conn_Cassette_Optical_HV`）与 `18.0 ℃` 双色 CPC 无滴漏水冷快插（`Conn_Cassette_Coolant_QD`）后，可沿轴向 V 型导轨平稳平抽 **39 cm** 悬停于 **55cm 分离通道** 正中央，完整展示 **5 组香槟金 `LYSO(Ce)` 闪烁微晶阵列、青色 `SiPM` 硅光电层、TOF 读出 PCB 与无氧紫铜微通道冷板**。
+  * **505 ps TOF 主时钟分发与光符合汇聚枢纽（`FRU_TOF_Clock_Sync`）**：支持 `ERR-PET-408` 时钟抖动失锁遥测点检（`TP-TOF-OPT` / `TP-TOF-JITTER`）与 `SOP-MI-03` QSFP+ 光纤插拔及背板更换流程。
   * **18.0 ℃ 精密恒温水环路微滤器（`FRU_PET_Coolant_Strainer`）**：支持 `ERR-PET-105` 恒温支路压差预警诊断与 25μm 旋装微滤杯更换排气 SOP。
 * **模态自适应物理安全防呆**：切换至 `uEXPLORER` 时自动启用 **3.5 N·m 精密定扭与 ESD 防护校验**（拦截无扭矩限位粗柄钢扳手导致的 `LYSO` 晶体脆裂与 `SiPM` 带电雪崩击穿风险），并支持顶部 `MR` / `MI` 标签在 IETM 开启状态下热切换。
 

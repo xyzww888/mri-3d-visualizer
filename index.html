@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="联影医疗 UNITED IMAGING 高保真 3D 医疗设备可视化系统 (uMR Omega 3.0T · uEXPLORER 探索者 · uCT 960+)"
+      content="联影医疗 UNITED IMAGING 高保真 3D 医疗设备可视化系统 (uEXPLORER 探索者 · uMR Omega 3.0T · uCT 960+)"
     />
-    <title>UNITED IMAGING · 3D Medical Device Studio (MR / MI / CT)</title>
+    <title>UNITED IMAGING · 3D Medical Device Studio (MI / MR / CT)</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/assets/styles/main.css" />
   </head>
@@ -15,7 +15,7 @@
     <div id="app">
       <canvas id="webgl"></canvas>
 
-      <!-- Minimalist Apple / UIH Frosted Glass Top Bar with MR / MI / CT Switcher -->
+      <!-- Minimalist Apple / UIH Frosted Glass Top Bar with MI / MR / CT Switcher -->
       <header class="hud-header">
         <div class="hud-brand">
           <div class="hud-logo" aria-hidden="true">
@@ -27,17 +27,17 @@
             </svg>
           </div>
           <div class="hud-title-group">
-            <h1 id="hud-device-title">UNITED IMAGING · uMR Omega</h1>
-            <p id="hud-device-subtitle">3.0T · 75cm Ultra-Wide Bore · uAIFI Inside</p>
+            <h1 id="hud-device-title">UNITED IMAGING · uEXPLORER® 探索者</h1>
+            <p id="hud-device-subtitle">Total-Body PET/CT · 194cm 8-Ring AFOV · 76cm Bore</p>
           </div>
         </div>
 
         <div class="hud-model-tabs" role="tablist" aria-label="设备模型切换">
-          <button class="model-tab active" data-device="umr-omega-30t">
-            <em>MR</em> uMR Omega 3.0T
-          </button>
-          <button class="model-tab" data-device="uexplorer-petct">
+          <button class="model-tab active" data-device="uexplorer-petct">
             <em>MI</em> uEXPLORER 探索者
+          </button>
+          <button class="model-tab" data-device="umr-omega-30t">
+            <em>MR</em> uMR Omega 3.0T
           </button>
           <button class="model-tab" data-device="uct-960-plus">
             <em>CT</em> uCT 960+
@@ -109,17 +109,17 @@
             <button id="btn-toggle-ietm" class="btn btn-ietm">
               <span id="ietm-btn-text">IETM 拆装与故障诊断</span>
             </button>
-            <button id="btn-toggle-coils" class="btn btn-outline">
+            <button id="btn-toggle-coils" class="btn btn-outline hidden-ctrl">
               <span>装配 uAIFI 射频线圈</span>
             </button>
-            <button id="btn-toggle-rotor" class="btn btn-outline hidden-ctrl">
+            <button id="btn-toggle-rotor" class="btn btn-outline">
               <span id="rotor-btn-text">CT 滑环球管旋转演示</span>
             </button>
-            <button id="btn-toggle-tandem" class="btn btn-outline hidden-ctrl">
+            <button id="btn-toggle-tandem" class="btn btn-outline">
               <span id="tandem-btn-text">CT/PET 导轨分离检修态</span>
             </button>
             <button id="btn-toggle-cutaway" class="btn btn-outline">
-              <span id="cutaway-btn-text">97cm 超导磁体透视</span>
+              <span id="cutaway-btn-text">CT滑环 + 8环全身PET透视</span>
             </button>
             <button id="btn-toggle-laser" class="btn btn-outline">
               <span>激光十字定位准直</span>
@@ -147,7 +147,7 @@
       <section id="ietm-drawer" class="ietm-drawer hidden" aria-label="IETM 拆装与故障诊断工作台">
         <div class="ietm-header">
           <div>
-            <div id="ietm-eyebrow" class="ietm-eyebrow">uAI SERVICE · uMR Omega 3.0T IETM</div>
+            <div id="ietm-eyebrow" class="ietm-eyebrow">uAI SERVICE · uEXPLORER 探索者 IETM</div>
             <h2>可视化故障诊断与拆装指导</h2>
           </div>
           <button id="btn-close-ietm" class="close-btn" aria-label="关闭工作台">&times;</button>
@@ -164,15 +164,15 @@
         <div id="ietm-panel-diag" class="ietm-panel">
           <label class="ietm-field-label" for="ietm-fault-select">故障告警码模拟 (Fault Code)</label>
           <select id="ietm-fault-select" class="ietm-select">
-            <option value="ERR-RF-204">ERR-RF-204 · 1–32 通道光射频失锁</option>
-            <option value="ERR-CRYO-401">ERR-CRYO-401 · 4K 冷头二级超温预警</option>
-            <option value="ERR-COOL-108">ERR-COOL-108 · 次级冷冻水低流量</option>
-            <option value="NORMAL">NORMAL · 整机正常健康基线</option>
+            <option value="ERR-PET-302">ERR-PET-302 · R1-M02 探测器卡匣 SiPM/TOF 失步</option>
+            <option value="ERR-PET-408">ERR-PET-408 · 505ps TOF 主时钟与光符合汇聚失锁</option>
+            <option value="ERR-PET-105">ERR-PET-105 · 18℃ 恒温水环路微滤芯压差预警</option>
+            <option value="MI-NORMAL">MI-NORMAL · 194cm 8 环全景符合链路健康基线</option>
           </select>
 
           <div class="ietm-summary-box">
             <div class="ietm-summary-row">
-              <span id="ietm-diag-subsystem" class="ietm-sub-pill">左机柜 · 数字射频链</span>
+              <span id="ietm-diag-subsystem" class="ietm-sub-pill">55cm 分离舱 · 第1环 R1-M02</span>
               <span id="ietm-diag-status" class="ietm-state-pill state-critical">待排故</span>
             </div>
             <p id="ietm-diag-symptom" class="ietm-desc"></p>
@@ -191,7 +191,7 @@
           </div>
         </div>
 
-        <!-- Tab 2: Step-by-Step Disassembly SOP & Non-Magnetic Safety Exam -->
+        <!-- Tab 2: Step-by-Step Disassembly SOP & Precision Safety Exam -->
         <div id="ietm-panel-sop" class="ietm-panel hidden">
           <div class="ietm-mode-switch">
             <button class="btn ietm-mode-btn active" data-sopmode="guided">引导教学 (含3D箭头)</button>
@@ -200,12 +200,12 @@
 
           <label class="ietm-field-label" for="ietm-sop-select">标准维修作业程序 (SOP)</label>
           <select id="ietm-sop-select" class="ietm-select">
-            <option value="SOP-RF-204">SOP-01 · 更换 96 通道光射频接收机</option>
-            <option value="SOP-CRYO-401">SOP-02 · 更换机顶 4K 脉管冷头总成</option>
-            <option value="SOP-COOL-108">SOP-03 · 拆洗更换次级水精密滤芯</option>
+            <option value="SOP-PET-302">SOP-MI-01 · 55cm 通道内更换 LYSO/SiPM 探测器卡匣</option>
+            <option value="SOP-PET-408">SOP-MI-03 · 55cm 通道内更换 505ps TOF 主时钟枢纽</option>
+            <option value="SOP-PET-105">SOP-MI-02 · 55cm 通道内更换 18℃ 恒温水微滤芯</option>
           </select>
 
-          <div id="ietm-tool-section-title" class="ietm-section-title">当前手持工具 (MRI 五高斯无磁校验)</div>
+          <div id="ietm-tool-section-title" class="ietm-section-title">当前手持工具 (精密定扭与 ESD 防呆校验)</div>
           <div id="ietm-tool-grid" class="ietm-tool-grid"></div>
 
           <div id="ietm-active-step-box" class="ietm-step-detail"></div>
@@ -245,7 +245,7 @@
       <div id="loading-overlay" class="loading-overlay">
         <div class="loading-card">
           <div class="loading-spinner"></div>
-          <h2 id="loading-title">UNITED IMAGING · uMR Omega</h2>
+          <h2 id="loading-title">UNITED IMAGING · uEXPLORER® 探索者</h2>
           <div class="progress-bar-container">
             <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
           </div>

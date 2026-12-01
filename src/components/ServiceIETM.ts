@@ -72,7 +72,7 @@ const PART_KEYS = [
   'Fastener_Coldhead_Flange',
   'FRU_Coldhead_4K_Assembly',
 
-  // Sample B: uEXPLORER 55cm Separation Channel & Ring-1 LYSO/SiPM Cassette
+  // Sample B: uEXPLORER 55cm Separation Channel, Ring-1 LYSO/SiPM Cassette & 505ps TOF Sync Hub
   'Latch_Tandem_Seam_Clamp',
   'Lock_Tandem_Rail_Pin',
   'Switch_PET_Bias_LOTO',
@@ -84,7 +84,10 @@ const PART_KEYS = [
   'Fastener_Cassette_WedgeLocks',
   'FRU_PET_Detector_Cassette',
   'Manifold_PET_Ring1_Coolant',
-  'FRU_PET_Coolant_Strainer'
+  'FRU_PET_Coolant_Strainer',
+  'FRU_TOF_Clock_Sync',
+  'Fastener_TOF_Sync_Bolts',
+  'Conn_TOF_Sync_QSFP'
 ] as const;
 
 const VIRTUAL_TANDEM_KEY = 'Tandem_Gantry_Separation';
@@ -100,7 +103,7 @@ export class ServiceIETM {
   private dracoLoader: DRACOLoader;
 
   private currentModel: LoadedModelResult | null = null;
-  private deviceId = 'umr-omega-30t';
+  private deviceId = 'uexplorer-petct';
   private isSupportedDevice = true;
   private fruRoot: THREE.Object3D | null = null;
   private isLoadingFru = false;
@@ -110,6 +113,7 @@ export class ServiceIETM {
   private secondaryClickMeshes: THREE.Mesh[] = [];
   private rfLedMat: THREE.MeshStandardMaterial | null = null;
   private petLedMat: THREE.MeshStandardMaterial | null = null;
+  private tofLedMat: THREE.MeshStandardMaterial | null = null;
 
   private partProgress: Record<string, number> = {};
   private partTarget: Record<string, number> = {};
@@ -122,11 +126,11 @@ export class ServiceIETM {
   // Workbench State
   private isOpen = false;
   private activeTab: IetmTab = 'diagnostics';
-  private activeFaultCode = 'ERR-RF-204';
+  private activeFaultCode = 'ERR-PET-302';
   private isFaultResolved = false;
   private probedTestPoints = new Set<string>();
 
-  private activeSopId = 'SOP-RF-204';
+  private activeSopId = 'SOP-PET-302';
   private sopMode: SopRunMode = 'guided';
   private currentStepIdx = 0;
   private selectedTool: ServiceToolId = 'titanium_hex';
@@ -231,6 +235,7 @@ export class ServiceIETM {
     this.fruRoot = null;
     this.rfLedMat = null;
     this.petLedMat = null;
+    this.tofLedMat = null;
     this.currentModel = modelResult;
     this.deviceId = deviceId;
     this.isSupportedDevice = isIetmSupportedDevice(deviceId);
@@ -338,6 +343,8 @@ export class ServiceIETM {
                 this.rfLedMat = cloned;
               } else if (child.name === 'PET_Cassette_Status_LED') {
                 this.petLedMat = cloned;
+              } else if (child.name === 'TOF_Sync_Status_LED') {
+                this.tofLedMat = cloned;
               }
               meshes.push({
                 mesh,
@@ -788,6 +795,12 @@ export class ServiceIETM {
       this.petLedMat.emissive.setHex(petFaultActive ? 0xef4444 : 0x10b981);
       this.petLedMat.emissiveIntensity = petFaultActive ? 3.0 : 2.2;
     }
+    if (this.tofLedMat) {
+      const tofFaultActive = this.activeFaultCode === 'ERR-PET-408' && !this.isFaultResolved;
+      this.tofLedMat.color.setHex(tofFaultActive ? 0xef4444 : 0x10b981);
+      this.tofLedMat.emissive.setHex(tofFaultActive ? 0xef4444 : 0x10b981);
+      this.tofLedMat.emissiveIntensity = tofFaultActive ? 3.0 : 2.2;
+    }
 
     // 2. Smooth Kinematic Interpolation for Doors, Shrouds, Latches, Bolts, QDs & FRUs
     const speed = delta * 1.45;
@@ -887,6 +900,16 @@ export class ServiceIETM {
           o.position.y = bp.y - 0.13 * e;
           o.position.z = bp.z + 0.08 * e;
           o.rotation.y = br.y + Math.PI * 6.0 * next;
+          break;
+        case 'Conn_TOF_Sync_QSFP':
+          o.position.z = bp.z + 0.11 * e;
+          o.position.x = bp.x + 0.04 * e;
+          break;
+        case 'Fastener_TOF_Sync_Bolts':
+          o.position.z = bp.z + 0.06 * e;
+          break;
+        case 'FRU_TOF_Clock_Sync':
+          o.position.z = bp.z + 0.16 * e;
           break;
       }
     });

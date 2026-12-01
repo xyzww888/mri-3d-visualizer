@@ -190,6 +190,7 @@ def make_material(name: str, base_color=(0.968, 0.972, 0.980, 1.0), metallic=0.0
     if alpha_mask:
         mat.blend_method = "CLIP"
         mat.alpha_threshold = 0.22
+        mat.use_backface_culling = True
 
     nt = mat.node_tree
     nt.nodes.clear()
@@ -250,6 +251,7 @@ def build_materials():
         "rotor_alu": make_material("Mat_CT_SlipRing_Alloy", (0.74, 0.78, 0.83, 1.0), 0.90, 0.22),
         "copper": make_material("Mat_CT_XRay_Copper", (0.85, 0.46, 0.18, 1.0), 0.94, 0.20),
         "gold_lyso": make_material("Mat_Detector_LYSO_Gold", (0.88, 0.70, 0.26, 1.0), 0.88, 0.24),
+        "sipm_teal": make_material("Mat_SiPM_Digital_Readout", (0.08, 0.48, 0.62, 1.0), 0.56, 0.26),
         "hv_dark": make_material("Mat_CT_HV_Generator", (0.18, 0.23, 0.30, 1.0), 0.65, 0.30),
     }
 
@@ -852,6 +854,14 @@ def build_scene():
             y_rear_cab=y_ct_rear, rear_protrude=0.0, has_rear_trumpet=False,
             add_starlight=False, add_intercoms=False, trough_tag="CT"
         )
+        # Machined rear CT bore seal ring & linear rail bearing carriages facing the 55cm separation gap
+        create_annular_ring("CT_Rear_Bore_Collar", BORE_R - 0.001, BORE_R + 0.018,
+                            y_ct_rear - 0.012, y_ct_rear + 0.002, mats["silver"], ct_unit, segs=64)
+        for rx, tag in ((-0.68, "Left"), (0.52, "Right")):
+            create_rounded_stadium_prism(
+                f"CT_Rail_Carriage_{tag}", 0.076, 0.28, 0.030, 0.008,
+                location=(rx, y_ct_mid, 0.022), material=mats["hv_dark"], parent=ct_unit, bevel_z=0.003
+            )
 
         # ======================================================================
         # 2. REAR 194CM 8-RING TOTAL-BODY PET GANTRY UNIT (`Gantry_PET_Rear_Unit`)
@@ -864,7 +874,7 @@ def build_scene():
         )
         create_annular_ring("Tandem_Service_Seam_Trim", 0.54, 1.035, -0.541, -0.524, mats["seam"], pet_unit, segs=72)
 
-        # Brushed Anodized-Silver Floor Base & Precision Tandem Linear Guide Rails
+        # Brushed Anodized-Silver Floor Base, Precision Tandem Linear Guide Rails & Floor Drag Chain
         create_rounded_stadium_prism(
             "PET_Silver_Floor_Base", 2.04, 2.17, 0.024, 0.048,
             location=(-0.22, 0.568, 0.012), material=mats["silver"], parent=pet_unit, bevel_z=0.003
@@ -878,6 +888,10 @@ def build_scene():
                 f"PET_Tandem_Groove_{rx:.2f}", (0.014, 2.82, 0.004),
                 location=(rx, -0.22, 0.0245), material=mats["seam"], parent=pet_unit, bevel_width=0.0
             )
+        create_rounded_stadium_prism(
+            "PET_Tandem_DragChain", 0.048, 1.02, 0.020, 0.006,
+            location=(-0.56, -0.52, 0.032), material=mats["hv_dark"], parent=pet_unit, bevel_z=0.002
+        )
 
         # Top Silver Waist Reveal + Sculpted Apple-White Constant-Temp Chiller Shroud
         create_rounded_stadium_prism(
@@ -921,7 +935,7 @@ def build_scene():
             add_starlight=True, add_intercoms=True, trough_tag="PET"
         )
 
-        # Internal 8 PET Detector Rings (24 Modules/Ring = 192 LYSO/SiPM Modules) + Chilled-Water Loops
+        # Internal 8 PET Detector Rings (192 LYSO + Coaxial SiPM Readout Rings + Axial Spine + Chiller)
         cryo = create_empty("MRI_Internal_Cryostat", parent=pet_unit)
         for r_idx in range(8):
             yc = -0.28 + r_idx * 0.2428
@@ -934,8 +948,19 @@ def build_scene():
                     material=mats["gold_lyso"], parent=cryo, segs_corner=3
                 )
                 mod.rotation_euler = (0, ang - math.pi / 2, 0)
+            create_annular_ring(f"PET_SiPM_Backplane_Ring_{r_idx+1}", 0.470, 0.494, yc - 0.105, yc + 0.105, mats["sipm_teal"], cryo, segs=48)
             create_annular_ring(f"PET_Cooling_Loop_{r_idx+1}", 0.512, 0.530, yc - 0.016, yc + 0.016, mats["copper"], cryo, segs=48)
+
+        for bi in range(8):
+            ang = 2.0 * math.pi * bi / 8 + math.pi / 8
+            create_cylinder(
+                f"PET_Detector_Spine_{bi+1}", 0.014, 1.94, 12,
+                (0.548 * math.cos(ang), 0.57, BORE_Z + 0.548 * math.sin(ang)),
+                (math.pi / 2, 0, 0), mats["rotor_alu"], cryo
+            )
         create_cylinder("PET_Top_Chiller_Drum", 0.085, 1.35, 24, (-0.58, 0.56, 2.24), (math.pi / 2, 0, 0), mats["copper"], cryo)
+        create_cylinder("PET_Top_Chiller_Return", 0.052, 1.35, 20, (-0.76, 0.56, 2.24), (math.pi / 2, 0, 0), mats["sipm_teal"], cryo)
+        create_rounded_stadium_prism("PET_Top_Chiller_Manifold", 0.36, 0.28, 0.12, 0.025, (-0.64, -0.18, 2.24), mats["hv_dark"], cryo)
 
     # ==========================================================================
     # 3. FLAGSHIP UIH FAMILY CANTILEVERED CARBON-FIBER PATIENT TABLE
