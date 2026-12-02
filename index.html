@@ -71,19 +71,37 @@
             <h3>人机漫游操控 (WASD / E)</h3>
             <button id="btn-toggle-all-crew" class="mini-link-btn" title="一键显隐全部人体模型">隐藏人物</button>
           </div>
-          <div class="crew-role-grid" role="group" aria-label="切换当前操控角色 (快捷键 1/2/3)">
-            <button id="btn-role-tech" class="btn btn-role active" data-role="technician" title="按键 1：操控 1.74m 放射科技师">
-              <span class="role-dot role-dot-tech"></span>
-              <span>技师</span>
-            </button>
-            <button id="btn-role-patient" class="btn btn-role" data-role="patient" title="按键 2：操控 1.70m 受检患者 (可上下床)">
-              <span class="role-dot role-dot-patient"></span>
-              <span>患者</span>
-            </button>
-            <button id="btn-role-engineer" class="btn btn-role" data-role="engineer" title="按键 3：操控 1.78m 服务工程师">
-              <span class="role-dot role-dot-eng"></span>
-              <span>工程师</span>
-            </button>
+          <div class="crew-role-grid" role="group" aria-label="切换当前操控角色 (快捷键 1/2/3) 或单独显隐">
+            <div class="crew-role-item" data-role="technician">
+              <button id="btn-role-tech" class="btn btn-role active" data-role="technician" title="按键 1：操控 1.74m 放射科技师">
+                <span class="role-dot role-dot-tech"></span>
+                <span>技师</span>
+              </button>
+              <button class="btn-role-vis" data-role-vis="technician" title="隐藏技师" aria-label="显隐技师">
+                <svg class="icon-eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.28"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              </button>
+            </div>
+            <div class="crew-role-item" data-role="patient">
+              <button id="btn-role-patient" class="btn btn-role" data-role="patient" title="按键 2：操控 1.70m 受检患者 (可上下床)">
+                <span class="role-dot role-dot-patient"></span>
+                <span>患者</span>
+              </button>
+              <button class="btn-role-vis" data-role-vis="patient" title="隐藏患者" aria-label="显隐患者">
+                <svg class="icon-eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.28"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              </button>
+            </div>
+            <div class="crew-role-item" data-role="engineer">
+              <button id="btn-role-engineer" class="btn btn-role" data-role="engineer" title="按键 3：操控 1.78m 服务工程师">
+                <span class="role-dot role-dot-eng"></span>
+                <span>工程师</span>
+              </button>
+              <button class="btn-role-vis" data-role-vis="engineer" title="隐藏工程师" aria-label="显隐工程师">
+                <svg class="icon-eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.28"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              </button>
+            </div>
           </div>
           <div class="cam-mode-grid" role="group" aria-label="切换操控视角 (快捷键 V)">
             <button class="btn btn-cam-mode active" data-cammode="orbit" title="自由旋转全景视角 (V)">全景</button>
@@ -97,6 +115,20 @@
             <button id="btn-sim-service" class="btn btn-outline">
               <span id="sim-service-text">自动演示：工程师检修</span>
             </button>
+          </div>
+          <div id="engineer-grasp-box" class="engineer-grasp-box hidden-ctrl">
+            <div class="section-header-row grasp-header-row">
+              <span class="grasp-label">仿生手精细抓握 (15关节)</span>
+              <button id="btn-focus-eng-hand" class="mini-link-btn" title="拉近视角特写观察工程师仿生机械手">手部特写</button>
+            </div>
+            <div class="grasp-preset-grid" role="group" aria-label="工程师仿生手抓握姿态">
+              <button class="btn btn-grasp" data-grasp="open" title="五指舒展展示仿生掌心与神经光纤">五指展开</button>
+              <button class="btn btn-grasp" data-grasp="pinch" title="拇指对掌与食中指精细捏取光纤/锁扣">精细捏取</button>
+              <button class="btn btn-grasp" data-grasp="tool_grip" title="五指环形包覆握持钛合金内六角/力矩工具">工具握持</button>
+              <button class="btn btn-grasp" data-grasp="power_grip" title="深弧度强力抓握探测器卡匣拉环与舱门">强力抓握</button>
+              <button class="btn btn-grasp" data-grasp="point_tap" title="食指精准伸直点触屏幕，其余三指自然收拢">指尖点触</button>
+              <button class="btn btn-grasp" data-grasp="fist" title="多关节逐级收拢紧握成拳（检验零穿模关节）">紧握成拳</button>
+            </div>
           </div>
         </div>
 

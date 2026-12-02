@@ -75,6 +75,100 @@ interface ManualGestureState {
   onFire: () => void;
 }
 
+export type BionicGraspPose =
+  | 'open'
+  | 'relaxed'
+  | 'tablet_hold'
+  | 'point_tap'
+  | 'pinch'
+  | 'tool_grip'
+  | 'power_grip'
+  | 'fist';
+
+interface FingerBoneRig {
+  state: BoneRestState;
+  localFlexAxis: THREE.Vector3;
+  localSplayAxis: THREE.Vector3;
+  localRollAxis: THREE.Vector3;
+}
+
+interface HandFingerRig {
+  index: [FingerBoneRig, FingerBoneRig, FingerBoneRig];
+  middle: [FingerBoneRig, FingerBoneRig, FingerBoneRig];
+  ring: [FingerBoneRig, FingerBoneRig, FingerBoneRig];
+  pinky: [FingerBoneRig, FingerBoneRig, FingerBoneRig];
+  thumb: [FingerBoneRig, FingerBoneRig, FingerBoneRig];
+}
+
+// 21-DOF biomechanical grasp vectors (degrees):
+// [idxMcp, idxPip, idxDip, idxSplay,
+//  midMcp, midPip, midDip, midSplay,
+//  rngMcp, rngPip, rngDip, rngSplay,
+//  pnkMcp, pnkPip, pnkDip, pnkSplay,
+//  thLift, thSweep, thRoll, thMcp, thIp]
+// Thumb CMC decomposition:
+//   thLift  (+): palmar abduction — lifts thumb forward/out in front of palm at fingertip height
+//   thSweep (+): medial opposition — sweeps lifted thumb across toward Index/Middle
+//   thRoll  (+): pronation — rotates matte-black tactile thumb pad face-to-face with fingertips
+const BIONIC_GRASP_PRESETS: Record<BionicGraspPose, readonly number[]> = {
+  open: [
+    3,  5,  4,  4,
+    4,  6,  4,  0,
+    5,  7,  5, -3,
+    6,  8,  6, -6,
+    4, -4,  4,  4,  5
+  ],
+  relaxed: [
+    16, 22, 13,  1,
+    21, 28, 16,  0,
+    27, 34, 19, -1,
+    33, 42, 23, -2,
+    18,  8, 14, 12, 12
+  ],
+  tablet_hold: [
+     4,  5,  3,  2,
+     4,  5,  3,  0,
+     4,  6,  3, -2,
+     5,  7,  4, -4,
+    30, 10, 28, 18, 16
+  ],
+  point_tap: [
+     4,  5,  3,  2,
+    56, 74, 44, -1,
+    66, 82, 50, -2,
+    74, 88, 54, -3,
+    36, 24, 28, 22, 18
+  ],
+  pinch: [
+    50, 56, 36, -3,
+    46, 54, 34,  1,
+    58, 72, 44, -1,
+    66, 80, 48, -2,
+    30, 14, 34, 14, 14
+  ],
+  tool_grip: [
+    50, 66, 44, -1,
+    56, 72, 48,  0,
+    60, 76, 50,  0,
+    66, 80, 52,  1,
+    46, 24, 34, 26, 24
+  ],
+  power_grip: [
+    62, 82, 52, -2,
+    66, 86, 56,  0,
+    70, 90, 58,  1,
+    74, 92, 60,  2,
+    52, 32, 40, 30, 26
+  ],
+  fist: [
+    76, 94, 62, -2,
+    80, 96, 64,  0,
+    82, 96, 64,  1,
+    85, 96, 64,  2,
+    56, 36, 44, 34, 30
+  ]
+};
+
 const ROLE_COLORS: Record<CrewRole, number> = {
   technician: 0x0284c7,
   patient: 0xd97706,
@@ -92,9 +186,15 @@ export class RiggedHumanActor {
   public readonly baseHeightMeters: number;
   public shadowDisc: THREE.Mesh | null = null;
   public diagnosticPadMat: THREE.MeshStandardMaterial | null = null;
+  public bionicNeuralMat: THREE.MeshStandardMaterial | null = null;
 
   private bones = new Map<string, BoneRestState>();
   private armChains: Partial<Record<'L' | 'R', ArmChainInfo>> = {};
+  private fingerRigs: Partial<Record<'L' | 'R', HandFingerRig>> = {};
+  private graspState: Record<'L' | 'R', number[]> = {
+    L: [...BIONIC_GRASP_PRESETS.tablet_hold],
+    R: [...BIONIC_GRASP_PRESETS.relaxed]
+  };
   private allMeshes: THREE.Mesh[] = [];
 
   private _rootWorldQ = new THREE.Quaternion();
@@ -104,6 +204,9 @@ export class RiggedHumanActor {
   private _deltaQ = new THREE.Quaternion();
   private _desiredCharQ = new THREE.Quaternion();
   private _desiredLocalQ = new THREE.Quaternion();
+  private _qFingerA = new THREE.Quaternion();
+  private _qFingerB = new THREE.Quaternion();
+  private _qFingerC = new THREE.Quaternion();
   private _euler = new THREE.Euler();
   private _v1 = new THREE.Vector3();
   private _v2 = new THREE.Vector3();
@@ -172,12 +275,24 @@ export class RiggedHumanActor {
           if (std && (std.name || '').includes('Mat_Eng_PadScreen')) {
             this.diagnosticPadMat = std;
           }
+          if (std && (std.name || '').includes('Mat_Bionic_NeuralGlow')) {
+            this.bionicNeuralMat = std;
+          }
+          if (std && (std.name || '').includes('Mat_Bionic_NeuralHalo')) {
+            std.transparent = true;
+            std.depthWrite = false;
+            std.blending = THREE.AdditiveBlending;
+            std.opacity = 0.34;
+            std.needsUpdate = true;
+          }
         });
       }
     });
 
     this.initArmChain('L');
     this.initArmChain('R');
+    this.initFingerRig('L');
+    this.initFingerRig('R');
   }
 
   private initArmChain(side: 'L' | 'R') {
@@ -213,6 +328,139 @@ export class RiggedHumanActor {
       restDirLower,
       restDirHand
     };
+  }
+
+  private initFingerRig(side: 'L' | 'R') {
+    const sideSign = side === 'L' ? 1 : -1;
+    // Exact glTF rest-pose hand frame (+X Left, -X Right, +Z Front/Radial, -Y Down/Distal)
+    const uPalm = new THREE.Vector3(-sideSign, 0, 0);
+    const uRad = new THREE.Vector3(0, 0, 1);
+    const uDist = new THREE.Vector3(0, -1, 0);
+    const thumbPalm = uPalm.clone().multiplyScalar(0.64).addScaledVector(uRad, -0.77).normalize();
+    // Medial sweep direction across the front of the palm toward Index/Middle (keeps thumb high near fingertips!)
+    const thumbSweepTarget = uRad.clone().multiplyScalar(-0.92).addScaledVector(uDist, 0.38).normalize();
+
+    const makeBoneRig = (name: string, isThumb: boolean, isThumbCmc: boolean): FingerBoneRig | null => {
+      const st = this.bones.get(name);
+      if (!st) return null;
+      // In Blender->glTF export, bone local +Y is strictly head->tail direction
+      const d = new THREE.Vector3(0, 1, 0).applyQuaternion(st.restCharQuat).normalize();
+      // For Thumb1 CMC: flexAxis = palmar abduction (lifts thumb straight out toward +uPalm!)
+      const targetP = isThumbCmc ? uPalm : isThumb ? thumbPalm : uPalm;
+      const pProj = targetP.clone().addScaledVector(d, -targetP.dot(d));
+      if (pProj.lengthSq() < 1e-6) pProj.copy(uPalm);
+      pProj.normalize();
+
+      // Exact mechanical hinge axis: rotating +angle around cross(d, p) rotates d straight toward +p
+      const flexChar = new THREE.Vector3().crossVectors(d, pProj).normalize();
+      // For Thumb1 CMC: splayAxis = medial sweep toward thumbSweepTarget (-uRad + distal);
+      // For fingers: splayAxis = radial spread toward +uRad
+      const splayChar = isThumbCmc
+        ? new THREE.Vector3().crossVectors(d, thumbSweepTarget).normalize()
+        : new THREE.Vector3().crossVectors(d, uRad).normalize();
+      // Exact thumb pronation roll axis: +angle turns thumb pad face-to-face with Index/Middle fingertips
+      const rollSign = Math.sign(new THREE.Vector3().crossVectors(thumbPalm, uPalm).dot(d)) || 1;
+      const rollChar = d.clone().multiplyScalar(rollSign);
+
+      const invRestCharQ = st.restCharQuat.clone().invert();
+      return {
+        state: st,
+        localFlexAxis: flexChar.applyQuaternion(invRestCharQ).normalize(),
+        localSplayAxis: splayChar.applyQuaternion(invRestCharQ).normalize(),
+        localRollAxis: rollChar.applyQuaternion(invRestCharQ).normalize()
+      };
+    };
+
+    const buildTriplet = (
+      names: [string, string, string],
+      isThumb = false
+    ): [FingerBoneRig, FingerBoneRig, FingerBoneRig] | null => {
+      const r0 = makeBoneRig(names[0], isThumb, isThumb);
+      const r1 = makeBoneRig(names[1], isThumb, false);
+      const r2 = makeBoneRig(names[2], isThumb, false);
+      if (!r0 || !r1 || !r2) return null;
+      return [r0, r1, r2];
+    };
+
+    const index = buildTriplet([`Index_${side}`, `Index2_${side}`, `Index3_${side}`]);
+    const middle = buildTriplet([`Middle1_${side}`, `Middle2_${side}`, `Middle3_${side}`]);
+    const ring = buildTriplet([`Ring1_${side}`, `Ring2_${side}`, `Ring3_${side}`]);
+    const pinky = buildTriplet([`Pinky1_${side}`, `Pinky2_${side}`, `Pinky3_${side}`]);
+    const thumb = buildTriplet([`Thumb1_${side}`, `Thumb2_${side}`, `Thumb3_${side}`], true);
+
+    if (index && middle && ring && pinky && thumb) {
+      this.fingerRigs[side] = { index, middle, ring, pinky, thumb };
+    }
+  }
+
+  public hasBionicFingerRig(side: 'L' | 'R'): boolean {
+    return !!this.fingerRigs[side];
+  }
+
+  /**
+   * Smoothly drives all 15 articulated phalanx joints on one bionic hand
+   * using exact local bearing-hinge axis-angle rotations (zero gimbal lock, zero mesh tear).
+   */
+  public applyBionicGrasp(
+    side: 'L' | 'R',
+    pose: BionicGraspPose,
+    delta: number,
+    elapsed: number,
+    immediate = false
+  ) {
+    const rig = this.fingerRigs[side];
+    if (!rig) return;
+
+    const target = BIONIC_GRASP_PRESETS[pose];
+    const cur = this.graspState[side];
+    const alpha = immediate ? 1.0 : 1.0 - Math.exp(-Math.max(0.001, delta) * 9.5);
+    for (let i = 0; i < target.length; i++) {
+      cur[i] += (target[i] - cur[i]) * alpha;
+    }
+
+    const D2R = Math.PI / 180;
+    // Subtle living bionic micro-servo breathing (attenuated during tight grips/tablet hold)
+    const microAmp = pose === 'relaxed' || pose === 'open' ? 1.15 : 0.45;
+
+    const applyJoint = (joint: FingerBoneRig, flexDeg: number, splayDeg = 0, rollDeg = 0) => {
+      const q = joint.state.bone.quaternion;
+      q.copy(joint.state.restLocalQuat);
+      // Order: restLocal * qFlex * qSplay * qRoll -> applies axial roll FIRST on the unbent bone
+      // (pure pronation, zero cone deflection!), then medial sweep, then palmar lift/flexion!
+      if (Math.abs(flexDeg) > 0.01) {
+        this._qFingerA.setFromAxisAngle(joint.localFlexAxis, flexDeg * D2R);
+        q.multiply(this._qFingerA);
+      }
+      if (Math.abs(splayDeg) > 0.01) {
+        this._qFingerB.setFromAxisAngle(joint.localSplayAxis, splayDeg * D2R);
+        q.multiply(this._qFingerB);
+      }
+      if (Math.abs(rollDeg) > 0.01) {
+        this._qFingerC.setFromAxisAngle(joint.localRollAxis, rollDeg * D2R);
+        q.multiply(this._qFingerC);
+      }
+      joint.state.bone.updateMatrix();
+    };
+
+    const fingers: Array<{ joints: [FingerBoneRig, FingerBoneRig, FingerBoneRig]; offset: number; phase: number }> = [
+      { joints: rig.index, offset: 0, phase: 0.0 },
+      { joints: rig.middle, offset: 4, phase: 0.55 },
+      { joints: rig.ring, offset: 8, phase: 1.1 },
+      { joints: rig.pinky, offset: 12, phase: 1.65 }
+    ];
+
+    for (const f of fingers) {
+      const m = Math.sin(elapsed * 2.1 + f.phase) * microAmp;
+      applyJoint(f.joints[0], cur[f.offset] + m * 0.6, cur[f.offset + 3]);
+      applyJoint(f.joints[1], cur[f.offset + 1] + m);
+      applyJoint(f.joints[2], cur[f.offset + 2] + m * 0.7);
+    }
+
+    // Opposable Thumb: CMC opposition + abduction + pronation roll -> MCP flexion -> IP pad press
+    const tm = Math.sin(elapsed * 1.9 + 2.2) * microAmp * 0.7;
+    applyJoint(rig.thumb[0], cur[16] + tm * 0.5, cur[17], cur[18]);
+    applyJoint(rig.thumb[1], cur[19] + tm * 0.8);
+    applyJoint(rig.thumb[2], cur[20] + tm * 0.6);
   }
 
   public getBoneWorldPosition(boneName: string, out: THREE.Vector3): THREE.Vector3 {
@@ -427,7 +675,7 @@ export class RiggedHumanActor {
       .multiply(actualLowerDelta);
     this.applyCharDeltaQuat(chain.hand, qHandDelta, weight * 0.9);
 
-    if (useIndexTip && chain.index) {
+    if (useIndexTip && chain.index && !this.fingerRigs[side]) {
       this.applyCharEuler(`Index_${side}`, -0.14, 0, 0, weight);
     }
   }
@@ -512,7 +760,13 @@ export class HumanCrewManager {
   private laserTriggered = false;
   private bedTriggered = false;
   private engWalkAlpha = 0;
-  private externalEngTask: { pos: THREE.Vector3; yaw: number; ikTarget: THREE.Vector3 } | null = null;
+  private externalEngTask: {
+    pos: THREE.Vector3;
+    yaw: number;
+    ikTarget: THREE.Vector3;
+    graspMode?: BionicGraspPose;
+  } | null = null;
+  private engineerGraspPreview: BionicGraspPose | null = null;
 
   private _tmpTargetA = new THREE.Vector3();
   private _tmpTargetB = new THREE.Vector3();
@@ -950,12 +1204,19 @@ export class HumanCrewManager {
     const actor = this.getActor(role);
     if (actor) actor.root.visible = visible;
 
+    if (!visible && role === this.activeRole && this.cameraMode !== 'orbit') {
+      this.setCameraMode('orbit');
+    }
+
     if (role === 'technician' && !visible && this.workflowMode === 'clinical_scan') {
       this.stopWorkflow();
     } else if (role === 'patient') {
       this.currentModel?.setPatientOnBed(visible && this.isPatientOnBed);
-    } else if (role === 'engineer' && !visible && this.workflowMode === 'service_maint') {
-      this.stopWorkflow();
+    } else if (role === 'engineer' && !visible) {
+      this.engineerGraspPreview = null;
+      if (this.workflowMode === 'service_maint') {
+        this.stopWorkflow();
+      }
     }
     this.emitHUDState(true);
   }
@@ -1760,14 +2021,63 @@ export class HumanCrewManager {
   }
 
   public setExternalEngineerWorkstation(
-    task: { pos: THREE.Vector3; yaw: number; ikTarget: THREE.Vector3 } | null
+    task: { pos: THREE.Vector3; yaw: number; ikTarget: THREE.Vector3; graspMode?: BionicGraspPose } | null
   ) {
     this.externalEngTask = task
-      ? { pos: task.pos.clone(), yaw: task.yaw, ikTarget: task.ikTarget.clone() }
+      ? {
+          pos: task.pos.clone(),
+          yaw: task.yaw,
+          ikTarget: task.ikTarget.clone(),
+          graspMode: task.graspMode
+        }
       : null;
-    if (task && !this.roleVisible.engineer) {
-      this.setRoleVisible('engineer', true);
+    if (task) {
+      this.engineerGraspPreview = null;
+      if (!this.roleVisible.engineer) {
+        this.setRoleVisible('engineer', true);
+      }
     }
+  }
+
+  public setEngineerHandGraspPreview(pose: BionicGraspPose | null) {
+    this.engineerGraspPreview = pose;
+    if (pose) {
+      this.externalEngTask = null;
+      if (this.workflowMode === 'service_maint') {
+        this.workflowMode = 'idle';
+      }
+      if (!this.roleVisible.engineer) {
+        this.setRoleVisible('engineer', true);
+      }
+      this.setActiveRole('engineer');
+    }
+  }
+
+  public getEngineerHandGraspPreview(): BionicGraspPose | null {
+    return this.engineerGraspPreview;
+  }
+
+  /** Smoothly flies the Orbit camera to a crisp 3/4 macro close-up of the Engineer's bionic hand. */
+  public focusCameraOnEngineerHand(side: 'L' | 'R' = 'R') {
+    const eng = this.engineer;
+    if (!eng) return;
+    if (!this.roleVisible.engineer) this.setRoleVisible('engineer', true);
+    if (this.cameraMode !== 'orbit') this.setCameraMode('orbit');
+
+    eng.root.updateMatrixWorld(true);
+    const wristW = eng.getBoneWorldPosition(`Hand_${side}`, new THREE.Vector3());
+    const idxW = eng.getBoneWorldPosition(`Index_${side}`, new THREE.Vector3());
+    const handCenter = wristW.clone().lerp(idxW, 0.72);
+    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), eng.root.rotation.y);
+    const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), eng.root.rotation.y);
+    const sideDir = side === 'R' ? -1 : 1;
+    const camPos = handCenter
+      .clone()
+      .addScaledVector(fwd, 0.34)
+      .addScaledVector(right, sideDir * 0.16)
+      .add(new THREE.Vector3(0, 0.08, 0));
+
+    this.viewer.animateCameraTo(camPos, handCenter, 0.85);
   }
 
   private updateEngineerPose(delta: number, elapsed: number) {
@@ -1777,18 +2087,33 @@ export class HumanCrewManager {
 
     eng.resetPose();
 
+    if (eng.bionicNeuralMat) {
+      const isEngaged =
+        this.workflowMode === 'service_maint' || !!this.externalEngTask || !!this.engineerGraspPreview;
+      eng.bionicNeuralMat.emissiveIntensity = isEngaged
+        ? 2.25 + 0.45 * Math.sin(elapsed * 5.0)
+        : 1.75 + 0.30 * Math.sin(elapsed * 2.4);
+    }
+
     if (this.workflowMode !== 'service_maint') {
       this.engWalkAlpha = 0;
       if (eng.diagnosticPadMat) eng.diagnosticPadMat.emissiveIntensity = 1.25;
 
-      if (this.applyManualGestureIfActive(eng, delta)) return;
+      if (this.applyManualGestureIfActive(eng, delta)) {
+        eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+        eng.applyBionicGrasp('R', 'point_tap', delta, elapsed);
+        return;
+      }
 
       const walkAmp = this.walkSpeedBlend.engineer;
       if (walkAmp > 0.03) {
         this.externalEngTask = null;
+        this.engineerGraspPreview = null;
         this.applyWalkCycle(eng, this.walkCyclePhase.engineer, Math.min(1.15, walkAmp));
         eng.applyCharEuler('UpperArm_L', -0.22, 0, 0.12, 0.55);
         eng.applyCharEuler('LowerArm_L', -0.38, -0.10, 0, 0.55);
+        eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+        eng.applyBionicGrasp('R', 'relaxed', delta, elapsed);
         return;
       }
 
@@ -1803,6 +2128,8 @@ export class HumanCrewManager {
           const moveYaw = Math.atan2(dx, dz);
           eng.root.rotation.y = lerpAngle(eng.root.rotation.y, moveYaw, Math.min(1, delta * 10));
           this.applyWalkCycle(eng, elapsed * 6.2, Math.min(1.0, dist * 1.8));
+          eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+          eng.applyBionicGrasp('R', 'relaxed', delta, elapsed);
           return;
         }
 
@@ -1816,8 +2143,31 @@ export class HumanCrewManager {
         eng.applyCharEuler('LowerArm_L', -1.08, -0.42, 0);
         eng.applyCharEuler('Hand_L', -0.10, -0.55, -0.42);
         eng.solveArmIKWorld('R', this.externalEngTask.ikTarget, 0.92, true);
+        eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+        eng.applyBionicGrasp('R', this.externalEngTask.graspMode ?? 'point_tap', delta, elapsed);
         if (!(this.cameraMode === 'first_person' && this.activeRole === 'engineer')) {
           eng.lookAtWorld(this.externalEngTask.ikTarget, 0.88);
+        }
+        return;
+      }
+
+      if (this.engineerGraspPreview) {
+        // Showcase posture: raise Right Bionic Hand cleanly in front of chest so all 5 articulated fingers are clear!
+        const breath = Math.sin(elapsed * 1.4 + 1.1);
+        eng.applyCharEuler('Spine', 0.02 + breath * 0.008, 0, 0);
+        eng.applyCharEuler('Chest', 0.02 + breath * 0.01, 0, 0);
+        eng.applyCharEuler('UpperArm_L', -0.32, -0.08, 0.12);
+        eng.applyCharEuler('LowerArm_L', -0.68, -0.22, 0);
+        eng.applyCharEuler('Hand_L', -0.08, -0.36, -0.28);
+
+        eng.applyCharEuler('UpperArm_R', -0.78, 0.08, -0.18);
+        eng.applyCharEuler('LowerArm_R', -1.25, 0.34, 0.12);
+        eng.applyCharEuler('Hand_R', -0.12, 0.62, 0.08);
+        eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+        eng.applyBionicGrasp('R', this.engineerGraspPreview, delta, elapsed);
+        if (!(this.cameraMode === 'first_person' && this.activeRole === 'engineer')) {
+          const handRWorld = eng.getBoneWorldPosition('Hand_R', this._tmpTargetA);
+          eng.lookAtWorld(handRWorld, 0.65);
         }
         return;
       }
@@ -1829,6 +2179,8 @@ export class HumanCrewManager {
       eng.applyCharEuler('LowerArm_L', -0.34, -0.12, 0);
       eng.applyCharEuler('UpperArm_R', -0.08, 0, -0.07);
       eng.applyCharEuler('LowerArm_R', -0.20, 0.10, 0);
+      eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+      eng.applyBionicGrasp('R', 'relaxed', delta, elapsed);
       if (!(this.cameraMode === 'first_person' && this.activeRole === 'engineer')) {
         eng.lookAtWorld(a.engProbeTargetA, 0.5);
       }
@@ -1881,6 +2233,13 @@ export class HumanCrewManager {
 
     const probePt = this._tmpTargetA.lerpVectors(a.engProbeTargetA, a.engProbeTargetB, probeMix);
     eng.solveArmIKWorld('R', probePt, pointWeight, true);
+    eng.applyBionicGrasp('L', 'tablet_hold', delta, elapsed);
+    eng.applyBionicGrasp(
+      'R',
+      isMoving ? 'relaxed' : cycle >= 1.5 && cycle < 2.5 ? 'pinch' : 'point_tap',
+      delta,
+      elapsed
+    );
 
     if (!(this.cameraMode === 'first_person' && this.activeRole === 'engineer')) {
       const tabletWorldPos = this._tmpTargetB.copy(eng.root.position).add(new THREE.Vector3(0, 1.22, 0));

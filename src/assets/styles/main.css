@@ -672,7 +672,13 @@ body {
   background: rgba(0, 102, 204, 0.08);
 }
 
-.crew-role-grid,
+.crew-role-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.24fr;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
 .cam-mode-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -680,11 +686,126 @@ body {
   margin-bottom: 6px;
 }
 
+.crew-role-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.crew-role-item .btn-role {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 2px 6px 5px;
+  font-size: 0.69rem;
+  white-space: nowrap;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+  justify-content: center;
+  gap: 3px;
+}
+
+.btn-role-vis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  flex-shrink: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.12));
+  border-left: 1px solid rgba(148, 163, 184, 0.25);
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.btn-role-vis svg {
+  width: 12px;
+  height: 12px;
+}
+
+.btn-role-vis .icon-eye-off {
+  display: none;
+}
+
+.btn-role-vis:hover {
+  background: rgba(2, 132, 199, 0.12);
+  color: var(--accent-uih, #0284c7);
+}
+
+.crew-role-item.is-hidden .btn-role {
+  opacity: 0.48;
+  text-decoration: line-through;
+}
+
+.crew-role-item.is-hidden .btn-role-vis {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+}
+
+.crew-role-item.is-hidden .btn-role-vis .icon-eye-on {
+  display: none;
+}
+
+.crew-role-item.is-hidden .btn-role-vis .icon-eye-off {
+  display: block;
+}
+
+body.dark-studio .btn-role-vis {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #94a3b8;
+}
+
+body.dark-studio .btn-role-vis:hover {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+}
+
 .btn-role,
 .btn-cam-mode {
   padding: 6px 4px;
   font-size: 0.72rem;
   gap: 5px;
+}
+
+.engineer-grasp-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.35);
+}
+
+.grasp-header-row {
+  margin-bottom: 5px;
+}
+
+.grasp-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-secondary, #475569);
+  letter-spacing: 0.02em;
+}
+
+.grasp-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.btn-grasp {
+  padding: 5px 3px;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.btn-grasp.active {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.55);
+  color: var(--accent-uih, #0284c7);
 }
 
 .role-dot {

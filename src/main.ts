@@ -8,6 +8,7 @@ import { ModelLoader, LoadedModelResult } from './components/ModelLoader';
 import { Annotations } from './components/Annotations';
 import { GUIControls } from './ui/GUIControls';
 import {
+  BionicGraspPose,
   HumanCrewManager,
   CrewRole,
   CameraControlMode,
@@ -301,6 +302,16 @@ class App {
       });
     });
 
+    document.querySelectorAll<HTMLButtonElement>('.btn-role-vis').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const role = btn.dataset.roleVis as CrewRole | undefined;
+        if (!role) return;
+        const nextVis = !this.humanCrew.isRoleVisible(role);
+        this.humanCrew.setRoleVisible(role, nextVis);
+      });
+    });
+
     document.querySelectorAll<HTMLButtonElement>('.btn-cam-mode').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.cammode as CameraControlMode | undefined;
@@ -347,6 +358,30 @@ class App {
       const hideAllBtn = document.getElementById('btn-toggle-all-crew');
       if (hideAllBtn) hideAllBtn.textContent = '隐藏人物';
       this.humanCrew.toggleServiceWorkflow();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.btn-grasp').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pose = btn.dataset.grasp as BionicGraspPose | undefined;
+        if (!pose) return;
+        const cur = this.humanCrew.getEngineerHandGraspPreview();
+        const next = cur === pose ? null : pose;
+        this.humanCrew.setEngineerHandGraspPreview(next);
+        document.querySelectorAll<HTMLButtonElement>('.btn-grasp').forEach((b) => {
+          b.classList.toggle('active', b.dataset.grasp === next);
+        });
+      });
+    });
+
+    document.getElementById('btn-focus-eng-hand')?.addEventListener('click', () => {
+      if (!this.humanCrew.getEngineerHandGraspPreview()) {
+        this.humanCrew.setEngineerHandGraspPreview('pinch');
+        document.querySelectorAll<HTMLButtonElement>('.btn-grasp').forEach((b) => {
+          b.classList.toggle('active', b.dataset.grasp === 'pinch');
+        });
+      }
+      // Wait one animation frame for showcase arm pose before flying macro camera
+      requestAnimationFrame(() => this.humanCrew.focusCameraOnEngineerHand('R'));
     });
 
     document.getElementById('btn-toggle-bed')?.addEventListener('click', () => this.toggleBedMovement());
@@ -667,10 +702,40 @@ class App {
   }
 
   private syncCrewHUD(state: CrewHUDState) {
+    const roleLabels: Record<CrewRole, string> = {
+      technician: '技师',
+      patient: '患者',
+      engineer: '工程师'
+    };
+
     document.querySelectorAll<HTMLButtonElement>('.btn-role').forEach((btn) => {
       const role = btn.dataset.role as CrewRole | undefined;
-      btn.classList.toggle('active', role === state.activeRole && this.humanCrew.isRoleVisible(role));
+      if (!role) return;
+      const vis = this.humanCrew.isRoleVisible(role);
+      btn.classList.toggle('active', role === state.activeRole && vis);
     });
+
+    document.querySelectorAll<HTMLElement>('.crew-role-item').forEach((item) => {
+      const role = item.dataset.role as CrewRole | undefined;
+      if (!role) return;
+      const vis = this.humanCrew.isRoleVisible(role);
+      item.classList.toggle('is-hidden', !vis);
+      const eyeBtn = item.querySelector<HTMLButtonElement>('.btn-role-vis');
+      if (eyeBtn) {
+        eyeBtn.title = `${vis ? '隐藏' : '显示'}${roleLabels[role]}`;
+        eyeBtn.setAttribute('aria-pressed', String(!vis));
+      }
+    });
+
+    const anyVisible =
+      this.humanCrew.isRoleVisible('technician') ||
+      this.humanCrew.isRoleVisible('patient') ||
+      this.humanCrew.isRoleVisible('engineer');
+    this.areAllCrewHidden = !anyVisible;
+    const hideAllBtn = document.getElementById('btn-toggle-all-crew');
+    if (hideAllBtn) {
+      hideAllBtn.textContent = this.areAllCrewHidden ? '显示人物' : '隐藏人物';
+    }
 
     document.querySelectorAll<HTMLButtonElement>('.btn-cam-mode').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.cammode === state.cameraMode);
@@ -704,6 +769,16 @@ class App {
     if (srvTxt) {
       srvTxt.textContent =
         state.workflowMode === 'service_maint' ? '结束工程师检修演示' : '自动演示：工程师检修';
+    }
+
+    const graspBox = document.getElementById('engineer-grasp-box');
+    if (graspBox) {
+      const engVisible = this.humanCrew.isRoleVisible('engineer');
+      graspBox.classList.toggle('hidden-ctrl', state.activeRole !== 'engineer' || !engVisible);
+      const curGrasp = this.humanCrew.getEngineerHandGraspPreview();
+      graspBox.querySelectorAll<HTMLButtonElement>('.btn-grasp').forEach((b) => {
+        b.classList.toggle('active', b.dataset.grasp === curGrasp);
+      });
     }
 
     const proxContainer = document.getElementById('proximity-actions');

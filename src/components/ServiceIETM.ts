@@ -16,7 +16,7 @@ import {
 } from '../config/serviceSopData';
 import { Viewer } from '../core/Viewer';
 import { LoadedModelResult } from './ModelLoader';
-import { HumanCrewManager } from './HumanCrew';
+import { BionicGraspPose, HumanCrewManager } from './HumanCrew';
 
 export type IetmTab = 'diagnostics' | 'sop';
 export type SopRunMode = 'guided' | 'training';
@@ -376,18 +376,45 @@ export class ServiceIETM {
     return code === 'NORMAL' || code === 'MI-NORMAL';
   }
 
+  private resolveStepGraspMode(step: SopStepSpec): BionicGraspPose {
+    const key = `${step.targetPartKey} ${step.title}`.toLowerCase();
+    if (
+      key.includes('cassette') ||
+      key.includes('卡匣') ||
+      key.includes('panel') ||
+      key.includes('cover') ||
+      key.includes('舱门') ||
+      key.includes('盖') ||
+      key.includes('fan') ||
+      key.includes('模块') ||
+      key.includes('抽出') ||
+      key.includes('拉')
+    ) {
+      return 'power_grip';
+    }
+    if (step.requiredTool === 'titanium_hex') {
+      return 'tool_grip';
+    }
+    if (key.includes('自检') || key.includes('复位') || key.includes('校准') || key.includes('核验')) {
+      return 'point_tap';
+    }
+    return 'pinch';
+  }
+
   private placeEngineerForTelemetryProbe(probeWorldPos: THREE.Vector3) {
     if (this.deviceId === 'uexplorer-petct') {
       this.humanCrew.setExternalEngineerWorkstation({
         pos: new THREE.Vector3(1.16, 0, 0.56),
         yaw: -1.32,
-        ikTarget: probeWorldPos
+        ikTarget: probeWorldPos,
+        graspMode: 'point_tap'
       });
     } else {
       this.humanCrew.setExternalEngineerWorkstation({
         pos: new THREE.Vector3(-1.65, 0, THREE.MathUtils.clamp(probeWorldPos.z + 0.12, -0.35, 0.55)),
         yaw: Math.PI * 0.48,
-        ikTarget: probeWorldPos
+        ikTarget: probeWorldPos,
+        graspMode: 'point_tap'
       });
     }
   }
@@ -589,7 +616,8 @@ export class ServiceIETM {
     this.humanCrew.setExternalEngineerWorkstation({
       pos: step.engineerPos,
       yaw: step.engineerYaw,
-      ikTarget: step.ikTarget
+      ikTarget: step.ikTarget,
+      graspMode: this.resolveStepGraspMode(step)
     });
     this.viewer.animateCameraTo(step.cameraView.position, step.cameraView.target, 0.95);
 
@@ -636,7 +664,8 @@ export class ServiceIETM {
     this.humanCrew.setExternalEngineerWorkstation({
       pos: cur.engineerPos,
       yaw: cur.engineerYaw,
-      ikTarget: cur.ikTarget
+      ikTarget: cur.ikTarget,
+      graspMode: this.resolveStepGraspMode(cur)
     });
     this.viewer.animateCameraTo(cur.cameraView.position, cur.cameraView.target, 0.9);
     this.alertBanner = null;
@@ -727,7 +756,8 @@ export class ServiceIETM {
         this.humanCrew.setExternalEngineerWorkstation({
           pos: step.engineerPos,
           yaw: step.engineerYaw,
-          ikTarget: step.ikTarget
+          ikTarget: step.ikTarget,
+          graspMode: this.resolveStepGraspMode(step)
         });
       }
     }
